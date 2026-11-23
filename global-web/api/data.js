@@ -1,4 +1,5 @@
 import { randomUUID, timingSafeEqual } from 'node:crypto';
+import { neon } from '@neondatabase/serverless';
 
 const reply = (data, status = 200) => Response.json(data, {
   status,
@@ -12,24 +13,7 @@ function authorized(request, secret) {
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
-async function database(path, update) {
-  const { SUPABASE_URL, SUPABASE_SECRET_KEY } = process.env;
-  const response = await fetch(SUPABASE_URL + '/rest/v1/' + path, {
-    method: update ? 'PATCH' : 'GET',
-    headers: {
-      apikey: SUPABASE_SECRET_KEY,
-      'Content-Type': 'application/json',
-      Prefer: 'return=representation'
-    },
-    body: update ? JSON.stringify(update) : undefined,
-    signal: AbortSignal.timeout(4000)
-  });
-  if (!response.ok) throw new Error('Database HTTP ' + response.status);
-  return response.json();
-}
-
-async function state(update) {
-  const [row] = await database("heater_state?id=eq.1", update);
+function requiredState([row]) {
   if (!row) throw new Error('Heater state missing');
   return row;
 }
@@ -57,13 +41,23 @@ export default {
     }
 
     try {
+      const sql = neon(process.env.DATABASE_URL, {
+        fetchOptions: { signal: AbortSignal.timeout(4000) }
+      });
       if (method === 'GET') {
         if (new URL(request.url).searchParams.get('history') === '1') {
-          const since = encodeURIComponent(new Date(Date.now() - 3600000).toISOString());
-          return reply(await database('heater_history?recorded_at=gte.' + since +
-            '&order=recorded_at.asc&limit=121'));
+          return reply(await sql`
+            SELECT recorded_at, input_temp, output_temp
+            FROM public.heater_history
+            WHERE recorded_at >= now() - interval '1 hour'
+            ORDER BY recorded_at ASC
+            LIMIT 121
+          `);
         }
-        return reply(await state());
+        return reply(requiredState(await sql`
+          SELECT id, input_temp, output_temp, running, speed, updated_at, ack, command
+          FROM public.heater_state WHERE id = 1
+        `));
       }
       if (device) {
         const { input_temp, output_temp, running, speed, ack } = body;
@@ -73,11 +67,14 @@ export default {
               /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(ack)))) {
           return reply({ error: 'Invalid telemetry' }, 400);
         }
-        const row = await state({
-          input_temp, output_temp, running, speed,
-          ...(ack && { ack }),
-          updated_at: new Date().toISOString()
-        });
+        const row = requiredState(await sql`
+          UPDATE public.heater_state
+          SET input_temp = ${input_temp}, output_temp = ${output_temp},
+              running = ${running}, speed = ${speed},
+              ack = COALESCE(${ack}::uuid, ack), updated_at = now()
+          WHERE id = 1
+          RETURNING ack, command
+        `);
         const command = row.command;
         return reply(command && command.id !== row.ack && command.expires_at > Date.now()
           ? { id: command.id, action: command.action, speed: command.speed }
@@ -89,12 +86,16 @@ export default {
         return reply({ error: 'Invalid command' }, 400);
       }
       const command = { id: randomUUID(), action, speed, expires_at: Date.now() + 20000 };
-      const onlineSince = encodeURIComponent(new Date(Date.now() - 20000).toISOString());
-      const rows = await database('heater_state?id=eq.1&updated_at=gte.' + onlineSince, { command });
+      const rows = await sql`
+        UPDATE public.heater_state
+        SET command = ${JSON.stringify(command)}::jsonb
+        WHERE id = 1 AND updated_at >= now() - interval '20 seconds'
+        RETURNING id
+      `;
       if (!rows.length) return reply({ error: 'Device offline' }, 409);
       return reply(command, 202);
-    } catch (error) {
-      console.error(error.message);
+    } catch {
+      console.error('Heater database request failed');
       return reply({ error: 'Service unavailable' }, 503);
     }
   }

@@ -1,3 +1,4 @@
 global-web/.vercel/
 global-web/.env*
+global-web/node_modules/
 secrets.h

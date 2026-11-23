@@ -1,3 +1,5 @@
+begin;
+
 create table if not exists public.heater_state (
   id integer primary key check (id = 1),
   input_temp double precision,
@@ -10,8 +12,7 @@ create table if not exists public.heater_state (
 );
 
 alter table public.heater_state enable row level security;
-revoke all on public.heater_state from public, anon, authenticated;
-grant select, update on public.heater_state to service_role;
+revoke all on public.heater_state from public;
 insert into public.heater_state (id) values (1) on conflict do nothing;
 
 create table if not exists public.heater_history (
@@ -21,8 +22,7 @@ create table if not exists public.heater_history (
 );
 
 alter table public.heater_history enable row level security;
-revoke all on public.heater_history from public, anon, authenticated;
-grant select on public.heater_history to service_role;
+revoke all on public.heater_history from public;
 
 create or replace function public.record_heater_history()
 returns trigger
@@ -46,10 +46,12 @@ begin
 end;
 $$;
 
-revoke execute on function public.record_heater_history() from public, anon, authenticated;
+revoke execute on function public.record_heater_history() from public;
 
 drop trigger if exists save_heater_history on public.heater_state;
 create trigger save_heater_history
 after update of updated_at on public.heater_state
 for each row when (new.updated_at is not null)
 execute function public.record_heater_history();
+
+commit;
