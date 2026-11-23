@@ -1,0 +1,201 @@
+const byId = id => document.getElementById(id);
+const speedButtons = [...document.querySelectorAll('[data-speed]')];
+const buttons = [...speedButtons, byId('start'), byId('stop')];
+const canvas = byId('chart');
+let token = '';
+let latest;
+let history = [];
+let sending = false;
+let pending;
+let pollTimer;
+
+async function api(query = '', body) {
+  const response = await fetch('/api/data' + query, {
+    method: body ? 'POST' : 'GET',
+    headers: {
+      Authorization: 'Bearer ' + token,
+      ...(body && { 'Content-Type': 'application/json' })
+    },
+    body: body && JSON.stringify(body),
+    signal: AbortSignal.timeout(8000)
+  });
+  if (!response.ok) throw new Error(String(response.status));
+  return response.json();
+}
+
+const temperature = value => Number.isFinite(value) ? value.toFixed(1) : '—';
+
+function render() {
+  const age = latest?.updated_at ? Date.now() - Date.parse(latest.updated_at) : Infinity;
+  const online = age < 20000;
+  const running = latest?.running;
+  const selectedSpeed = pending?.action === 'speed' ? pending.speed : latest?.speed;
+  byId('input-temp').textContent = temperature(latest?.input_temp);
+  byId('output-temp').textContent = temperature(latest?.output_temp);
+  byId('difference').textContent = temperature(
+    Number.isFinite(latest?.input_temp) && Number.isFinite(latest?.output_temp)
+      ? latest.output_temp - latest.input_temp : NaN
+  );
+  byId('updated').textContent = latest?.updated_at
+    ? 'Сүүлд ирсэн хэмжилт · ' + new Date(latest.updated_at).toLocaleString('mn-MN')
+    : 'Хэмжилт хүлээж байна';
+  byId('status').textContent = online ? (running ? 'Ажиллаж байна' : 'Зогссон') : 'ESP32 офлайн';
+  byId('dot').classList.toggle('running', online && running);
+  for (const button of buttons) {
+    button.disabled = !online || sending || (Boolean(pending) && button.id !== 'stop');
+  }
+  for (const button of speedButtons) {
+    button.classList.toggle('selected', Number(button.dataset.speed) === selectedSpeed);
+  }
+}
+
+function drawChart() {
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
+  if (!width || !height) return;
+  const scale = window.devicePixelRatio || 1;
+  canvas.width = width * scale;
+  canvas.height = height * scale;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(scale, scale);
+  const values = history.flatMap(row => [row.input_temp, row.output_temp]).filter(Number.isFinite);
+  if (!values.length) return;
+
+  const low = Math.floor(Math.min(...values) - 1);
+  const high = Math.ceil(Math.max(...values) + 1);
+  const right = width - 14;
+  const left = 45;
+  const top = 12;
+  const bottom = height - 28;
+  const end = Date.now();
+  const start = end - 3600000;
+  const x = time => left + Math.max(0, Math.min(1, (time - start) / 3600000)) * (right - left);
+  const y = value => bottom - (value - low) * (bottom - top) / (high - low);
+  ctx.font = '12px system-ui';
+  ctx.strokeStyle = '#25425f';
+  ctx.fillStyle = '#9bb0c7';
+  for (let i = 0; i <= 4; i++) {
+    const value = low + (high - low) * i / 4;
+    const lineY = y(value);
+    ctx.fillText(value.toFixed(1) + '°', 0, lineY + 4);
+    ctx.beginPath();
+    ctx.moveTo(left, lineY);
+    ctx.lineTo(right, lineY);
+    ctx.stroke();
+  }
+  const timeLabel = time => new Date(time).toLocaleTimeString('mn-MN', {
+    hour: '2-digit', minute: '2-digit'
+  });
+  ctx.fillText(timeLabel(start), left, height - 6);
+  ctx.textAlign = 'right';
+  ctx.fillText(timeLabel(end), right, height - 6);
+  ctx.lineWidth = 2;
+  for (const [key, color] of [['input_temp', '#43d9e8'], ['output_temp', '#ffb547']]) {
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    let lastTime = 0;
+    let lastValue;
+    for (const row of history) {
+      const value = row[key];
+      const time = Date.parse(row.recorded_at);
+      if (!Number.isFinite(value) || time < start) {
+        lastTime = 0;
+        continue;
+      }
+      ctx.beginPath();
+      if (lastTime && time - lastTime <= 45000) {
+        ctx.moveTo(x(lastTime), y(lastValue));
+        ctx.lineTo(x(time), y(value));
+        ctx.stroke();
+      } else {
+        ctx.arc(x(time), y(value), 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      lastTime = time;
+      lastValue = value;
+    }
+  }
+}
+
+async function refreshHistory() {
+  try {
+    history = await api('?history=1');
+    drawChart();
+    byId('chart-status').textContent = history.some(row =>
+      Number.isFinite(row.input_temp) || Number.isFinite(row.output_temp))
+      ? '' : 'Графикт харуулах хэмжилт хүлээж байна.';
+  } catch {
+    byId('chart-status').textContent = 'Графикийг шинэчилж чадсангүй.';
+  }
+}
+
+async function poll() {
+  const previousPending = pending;
+  try {
+    latest = await api();
+    byId('session').textContent = '';
+    const command = latest.command;
+    if (!sending && pending && pending === previousPending && pending.id === latest.ack) {
+      pending = null;
+      byId('notice').textContent = 'ESP32 командыг хэрэгжүүллээ.';
+    } else if (!sending && pending && pending === previousPending && pending.id !== command?.id) {
+      pending = null;
+      byId('notice').textContent = 'Өөр команд илгээгдсэн байна.';
+    } else if (!sending && pending && pending === previousPending && Date.now() >= pending.expires_at) {
+      pending = null;
+      byId('notice').textContent = 'ESP32-оос баталгаажуулалт ирсэнгүй.';
+    }
+    if (!sending && !pending && command && command.id !== latest.ack &&
+        command.expires_at > Date.now()) {
+      pending = command;
+      byId('notice').textContent = 'ESP32-ийн баталгаажуулалт хүлээж байна…';
+    }
+  } catch (error) {
+    if (error.message === '401') {
+      token = '';
+      latest = undefined;
+      pending = null;
+      byId('dashboard').hidden = true;
+      byId('login').hidden = false;
+      byId('session').textContent = 'Удирдлагын түлхүүр буруу байна.';
+      return;
+    }
+    byId('session').textContent = 'Сервертэй холбогдож чадсангүй. Дахин оролдож байна…';
+  }
+  render();
+  pollTimer = setTimeout(poll, 5000);
+}
+
+async function sendCommand(action, speed) {
+  sending = true;
+  render();
+  try {
+    pending = await api('', { action, speed });
+    byId('notice').textContent = 'ESP32-ийн баталгаажуулалт хүлээж байна…';
+  } catch {
+    byId('notice').textContent = 'Командын хариу ирсэнгүй. Төлөвийг шинэчилж байна…';
+  } finally {
+    sending = false;
+    render();
+  }
+}
+
+byId('login').addEventListener('submit', async event => {
+  event.preventDefault();
+  clearTimeout(pollTimer);
+  token = byId('token').value.trim();
+  byId('token').value = '';
+  byId('login').hidden = true;
+  await poll();
+  if (!token) return;
+  byId('dashboard').hidden = false;
+  await refreshHistory();
+});
+
+for (const button of speedButtons) {
+  button.addEventListener('click', () => sendCommand('speed', Number(button.dataset.speed)));
+}
+byId('start').addEventListener('click', () => sendCommand('start', latest.speed || 170));
+byId('stop').addEventListener('click', () => sendCommand('stop', 170));
+new ResizeObserver(drawChart).observe(canvas);
+setInterval(() => { if (token) refreshHistory(); }, 30000);

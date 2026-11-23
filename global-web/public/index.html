@@ -1,0 +1,62 @@
+﻿<!doctype html>
+<html lang="mn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Нарны энерги ашигласан халаагуурын систем</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+<main class="wrap">
+  <header class="hero"><div class="brand">☀ SOLAR THERMAL SYSTEM</div><h1>Нарны энерги ашигласан халаагуурын систем</h1><p class="subtitle">Агаарын температурыг хянах болон сэнсний ажиллагааг удирдах систем.</p></header>
+  <form id="login">
+    <input id="token" type="password" aria-label="Удирдлагын түлхүүр"
+      placeholder="Удирдлагын түлхүүр" required minlength="32" autocomplete="off">
+    <button class="speed-btn" type="submit">Нэвтрэх</button>
+  </form>
+  <p id="session" role="status"></p>
+  <div id="dashboard" hidden>
+    <section class="section" aria-label="Температур">
+      <h2 class="section-head">Температурын хяналт</h2><div class="cards">
+        <div class="card">
+          <p class="label">Оролтын агаар · BMP180</p>
+          <div class="value-row"><span id="input-temp" class="value">—</span><span class="unit">°C</span></div>
+        </div>
+        <div class="card output">
+          <p class="label">Гаралтын агаар · BMP280</p>
+          <div class="value-row"><span id="output-temp" class="value">—</span><span class="unit">°C</span></div>
+        </div>
+      </div>
+      <p class="subtitle">Температурын зөрүү <strong id="difference">—</strong> °C</p>
+      <p class="subtitle" id="updated"></p>
+    </section>
+    <section class="section" aria-label="Температурын график">
+      <h2 class="section-head">Сүүлийн 1 цагийн температур</h2>
+      <div class="card">
+        <p class="chart-legend"><span>● Оролт</span><span>● Гаралт</span></p>
+        <canvas id="chart" aria-label="Оролт, гаралтын температурын график" role="img"></canvas>
+        <p id="chart-status" class="subtitle" role="status"></p>
+      </div>
+    </section>
+    <section class="section motor-panel" aria-label="Сэнсний удирдлага">
+      <h2 class="section-head">Сэнсний удирдлага</h2><div class="motor-top">
+        <div class="status"><span class="dot" id="dot"></span><span id="status">Төлөв хүлээж байна</span></div>
+      </div>
+      <div class="speed-title">Сэнсний хурдны түвшин</div>
+      <div class="speed-row">
+        <button class="speed-btn" data-speed="85" disabled>Бага</button>
+        <button class="speed-btn selected" data-speed="170" disabled>Дунд</button>
+        <button class="speed-btn" data-speed="255" disabled>Их</button>
+      </div>
+      <div class="action-row">
+        <button class="start" id="start" disabled>Асаах</button>
+        <button class="stop" id="stop" disabled>Зогсоох</button>
+      </div>
+      <p id="notice" role="status"></p>
+    </section>
+  </div>
+</main>
+</body>
+</html>
+
