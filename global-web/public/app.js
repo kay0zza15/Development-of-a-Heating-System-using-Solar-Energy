@@ -4,6 +4,8 @@ const buttons = [...speedButtons, byId('start'), byId('stop')];
 const canvas = byId('chart');
 let token = '';
 let latest;
+const MINUTE_MS = 60_000;
+const HISTORY_WINDOW_MS = 12 * 60 * MINUTE_MS;
 let history = [];
 let sending = false;
 let pending;
@@ -68,8 +70,8 @@ function drawChart() {
   const top = 12;
   const bottom = height - 28;
   const end = Date.now();
-  const start = end - 3600000;
-  const x = time => left + Math.max(0, Math.min(1, (time - start) / 3600000)) * (right - left);
+  const start = end - HISTORY_WINDOW_MS;
+  const x = time => left + Math.max(0, Math.min(1, (time - start) / HISTORY_WINDOW_MS)) * (right - left);
   const y = value => bottom - (value - low) * (bottom - top) / (high - low);
   ctx.font = '12px system-ui';
   ctx.strokeStyle = '#25425f';
@@ -87,6 +89,12 @@ function drawChart() {
     hour: '2-digit', minute: '2-digit'
   });
   ctx.fillText(timeLabel(start), left, height - 6);
+  ctx.textAlign = 'center';
+  const divisions = width < 500 ? 3 : 6;
+  for (let i = 1; i < divisions; i++) {
+    const time = start + HISTORY_WINDOW_MS * i / divisions;
+    ctx.fillText(timeLabel(time), x(time), height - 6);
+  }
   ctx.textAlign = 'right';
   ctx.fillText(timeLabel(end), right, height - 6);
   ctx.lineWidth = 2;
@@ -103,7 +111,7 @@ function drawChart() {
         continue;
       }
       ctx.beginPath();
-      if (lastTime && time - lastTime <= 45000) {
+      if (lastTime && time - lastTime <= MINUTE_MS) {
         ctx.moveTo(x(lastTime), y(lastValue));
         ctx.lineTo(x(time), y(value));
         ctx.stroke();
@@ -198,4 +206,4 @@ for (const button of speedButtons) {
 byId('start').addEventListener('click', () => sendCommand('start', latest.speed || 170));
 byId('stop').addEventListener('click', () => sendCommand('stop', 170));
 new ResizeObserver(drawChart).observe(canvas);
-setInterval(() => { if (token) refreshHistory(); }, 30000);
+setInterval(() => { if (token) refreshHistory(); }, MINUTE_MS);

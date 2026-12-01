@@ -47,11 +47,12 @@ export default {
       if (method === 'GET') {
         if (new URL(request.url).searchParams.get('history') === '1') {
           return reply(await sql`
-            SELECT recorded_at, input_temp, output_temp
+            SELECT date_trunc('minute', recorded_at) AS recorded_at,
+                   avg(input_temp) AS input_temp, avg(output_temp) AS output_temp
             FROM public.heater_history
-            WHERE recorded_at >= now() - interval '1 hour'
+            WHERE recorded_at >= date_trunc('minute', now()) - interval '719 minutes'
+            GROUP BY 1
             ORDER BY recorded_at ASC
-            LIMIT 121
           `);
         }
         return reply(requiredState(await sql`
