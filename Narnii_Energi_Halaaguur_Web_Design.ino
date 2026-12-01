@@ -3,9 +3,9 @@
 #include <Adafruit_BMP280.h>
 #include <Adafruit_BMP085.h>
 
-#if __has_include("secrets.h")
 #include "secrets.h"
-#endif
+#include "roots.h"
+#define HEATER_API_URL "https://development-of-a-heating-system-usi.vercel.app/api/data"
 
 #ifndef WIFI_SSID
 #define WIFI_SSID "YOUR_WIFI_NAME"
@@ -13,7 +13,7 @@
 #endif
 
 #ifdef HEATER_API_URL
-#include <ArduinoJson.h>
+#include "ArduinoJson.h"
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 #include <time.h>
@@ -121,6 +121,9 @@ void syncCloud() {
   String payload;
   serializeJson(report, payload);
   int status = http.POST(payload);
+  Serial.printf("API HTTP %d | input: %s C | output: %s C\n", status,
+                isfinite(input) ? String(input, 1).c_str() : "--",
+                isfinite(output) ? String(output, 1).c_str() : "--");
   if (status == HTTP_CODE_OK) {
     JsonDocument command;
     if (!deserializeJson(command, http.getString())) {
@@ -165,13 +168,10 @@ void loop() {
 
 #ifdef HEATER_API_URL
   static unsigned long lastSync = 0;
-  if (connected && time(nullptr) > 1700000000 && millis() - lastSync >= 5000) {
+  if (connected && time(nullptr) > 1700000000 && millis() - lastSync >= 10000) {
     lastSync = millis();
     syncCloud();
   }
 #endif
   delay(1);
 }
-
-//ene bol test comment
-

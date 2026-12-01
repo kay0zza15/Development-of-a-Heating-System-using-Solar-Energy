@@ -48,8 +48,8 @@ node -p "require('node:crypto').randomBytes(32).toString('hex')"
 ## ESP32
 
 1. Arduino IDE-д ESP32 Arduino Core 3.x, ArduinoJson 7, Adafruit BMP280 Library, Adafruit BMP085 Library суулгана.
-2. `secrets.example.h`-ийг `secrets.h` нэрээр хуулна. Wi-Fi мэдээлэл, Production-тэй ижил `HEATER_DEVICE_TOKEN`, Vercel-ийн `https://.../api/data` хаягийг тохируулна. Серверийн TLS сертификатын гинжийг баталгаажуулдаг root CA-ийн PEM утгыг `HEATER_ROOT_CA`-д оруулна. URL-ийн мөрийн тайлбарыг арилгаж cloud холболтыг идэвхжүүлнэ.
-3. `Narnii_Energi_Halaaguur_Web_Design.ino` болон `secrets.h`-ийг нэг sketch хавтаст байлгаж ESP32 руу upload хийнэ. Arduino IDE шаардвал хавтасны нэрийг `Narnii_Energi_Halaaguur_Web_Design` болгоно.
+2. `secrets.example.h`-ийг `secrets.h` нэрээр хуулж Wi-Fi мэдээлэл болон Vercel Production дахь `HEATER_DEVICE_TOKEN`-ийн утгаа оруулна.
+3. `Narnii_Energi_Halaaguur_Web_Design.ino`, `secrets.h`, `roots.h`, `ArduinoJson.h` файлуудыг `Narnii_Energi_Halaaguur_Web_Design` нэртэй нэг хавтаст байлгаж Arduino IDE-ээр upload хийнэ.
 4. Serial Monitor-оо 115200 baud дээр нээнэ. Веб дээр сүүлийн хэмжилт, сэнсний төлөв гарсны дараа хурд сонгож, асаах болон зогсоох командыг шалгана.
 
 Веб сервер Vercel дээр ажиллана. ESP32 нь холбоог өөрөө эхлүүлдэг тул router дээр port forwarding хийх шаардлагагүй. ESP32-ийн баталгаажуулалт ирэхэд веб команд хэрэгжсэн гэж харуулна. Холболт тасарвал сэнс хамгийн сүүлд тохируулсан төлөвөө хадгална.
