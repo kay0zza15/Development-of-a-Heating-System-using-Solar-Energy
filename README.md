@@ -33,17 +33,15 @@ create policy heater_api_history_read on public.heater_history
 | --- | --- |
 | `DATABASE_URL` | Neon PostgreSQL connection string, жишээ нь `postgresql://heater_api:<password>@<neon-host>/<database>?sslmode=require` |
 | `HEATER_DEVICE_TOKEN` | ESP32-д зориулсан 32-оос дээш тэмдэгттэй санамсаргүй нууц түлхүүр |
-| `HEATER_OPERATOR_TOKEN` | Вебээр нэвтрэхэд ашиглах тусдаа 32-оос дээш тэмдэгттэй санамсаргүй нууц түлхүүр |
 
-Санамсаргүй түлхүүр үүсгэх командыг хоёр удаа ажиллуулна.
+Санамсаргүй түлхүүр үүсгэх командыг ажиллуулна.
 
 ```sh
 node -p "require('node:crypto').randomBytes(32).toString('hex')"
 ```
 
-3. Deploy хийж үндсэн HTTPS хаягийг авна. Веб дээр операторын түлхүүрээр нэвтэрнэ. Түлхүүр нь браузерын тухайн хуудасны санах ойд хадгалагдана.
+3. Deploy хийж үндсэн HTTPS хаягийг авна. Холбоосыг нээсэн хүн бүр температур харж, онлайн сэнсийг удирдах боломжтой.
 
-Браузерын хаягийн мөрөөс `/api/data`-г шууд нээхэд операторын `Authorization: Bearer <HEATER_OPERATOR_TOKEN>` толгой илгээгдэхгүй тул HTTP 401, `{"error":"Unauthorized"}` буцаана. Самбарыг шалгахдаа Vercel-ийн нүүр хуудсыг нээгээд операторын түлхүүрээр нэвтэрнэ.
 
 ## ESP32
 

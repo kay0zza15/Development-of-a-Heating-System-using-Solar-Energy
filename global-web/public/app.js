@@ -2,22 +2,17 @@ const byId = id => document.getElementById(id);
 const speedButtons = [...document.querySelectorAll('[data-speed]')];
 const buttons = [...speedButtons, byId('start'), byId('stop')];
 const canvas = byId('chart');
-let token = '';
 let latest;
 const MINUTE_MS = 60_000;
 const HISTORY_WINDOW_MS = 12 * 60 * MINUTE_MS;
 let history = [];
 let sending = false;
 let pending;
-let pollTimer;
 
 async function api(query = '', body) {
   const response = await fetch('/api/data' + query, {
     method: body ? 'POST' : 'GET',
-    headers: {
-      Authorization: 'Bearer ' + token,
-      ...(body && { 'Content-Type': 'application/json' })
-    },
+    headers: body ? { 'Content-Type': 'application/json' } : undefined,
     body: body && JSON.stringify(body),
     signal: AbortSignal.timeout(8000)
   });
@@ -193,21 +188,11 @@ async function poll() {
       pending = command;
       byId('notice').textContent = 'ESP32-ийн баталгаажуулалт хүлээж байна…';
     }
-  } catch (error) {
-    if (error.message === '401') {
-      if (historyDialog.open) historyDialog.close();
-      token = '';
-      latest = undefined;
-      pending = null;
-      byId('dashboard').hidden = true;
-      byId('login').hidden = false;
-      byId('session').textContent = 'Удирдлагын түлхүүр буруу байна.';
-      return;
-    }
+  } catch {
     byId('session').textContent = 'Сервертэй холбогдож чадсангүй. Дахин оролдож байна…';
   }
   render();
-  pollTimer = setTimeout(poll, 5000);
+  setTimeout(poll, 5000);
 }
 
 async function sendCommand(action, speed) {
@@ -224,22 +209,15 @@ async function sendCommand(action, speed) {
   }
 }
 
-byId('login').addEventListener('submit', async event => {
-  event.preventDefault();
-  clearTimeout(pollTimer);
-  token = byId('token').value.trim();
-  byId('token').value = '';
-  byId('login').hidden = true;
-  await poll();
-  if (!token) return;
-  byId('dashboard').hidden = false;
-  await refreshHistory();
-});
-
 for (const button of speedButtons) {
   button.addEventListener('click', () => sendCommand('speed', Number(button.dataset.speed)));
 }
 byId('start').addEventListener('click', () => sendCommand('start', latest.speed || 170));
 byId('stop').addEventListener('click', () => sendCommand('stop', 170));
 new ResizeObserver(drawChart).observe(canvas);
-setInterval(() => { if (token) refreshHistory(); if (token && historyDialog.open) refreshTable(); }, MINUTE_MS);
+poll();
+refreshHistory();
+setInterval(() => {
+  refreshHistory();
+  if (historyDialog.open) refreshTable();
+}, MINUTE_MS);

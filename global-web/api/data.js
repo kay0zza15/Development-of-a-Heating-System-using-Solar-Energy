@@ -26,10 +26,6 @@ export default {
     const method = request.method;
     if (method !== 'GET' && method !== 'POST') return reply({ error: 'Method' }, 405);
     const device = method === 'POST' && authorized(request, process.env.HEATER_DEVICE_TOKEN);
-    if (!device && !authorized(request, process.env.HEATER_OPERATOR_TOKEN)) {
-      return reply({ error: 'Unauthorized' }, 401);
-    }
-
     let body;
     if (method === 'POST') {
       try {
@@ -101,6 +97,7 @@ export default {
           : {});
       }
 
+      if (!('action' in body)) return reply({ error: 'Device authorization required' }, 401);
       const { action, speed } = body;
       if (!['start', 'stop', 'speed'].includes(action) || ![85, 170, 255].includes(speed)) {
         return reply({ error: 'Invalid command' }, 400);
