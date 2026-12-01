@@ -53,3 +53,17 @@ button:disabled{opacity:.55;cursor:default}
 .chart-legend{display:flex;gap:16px;font-size:.85rem;margin-bottom:10px;color:var(--cyan)}
 .chart-legend span+span{color:var(--orange)}
 #session,#updated{margin-top:10px}
+
+.chart-button { display:block; width:100%; background:transparent; padding:0; color:var(--cyan); text-align:left }
+.chart-button span { display:inline-block; margin-top:8px; text-decoration:underline; text-underline-offset:3px }
+.chart-button:focus-visible { outline:2px solid var(--cyan) }
+#history-dialog { margin:auto; width:min(94vw,620px); max-height:88vh; padding:20px; border:1px solid var(--line); border-radius:16px; background:var(--panel); color:var(--text) }
+#history-dialog::backdrop { background:#030b16bb }
+.history-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:8px }
+.history-heading h2 { font-size:1.15rem }
+.history-heading form { margin:0 }
+.history-scroll { overflow:auto; max-height:58vh; margin-top:12px }
+.history-scroll table { border-collapse:separate; border-spacing:0; width:100%; font-variant-numeric:tabular-nums }
+.history-scroll th,.history-scroll td { padding:8px; text-align:right; border-bottom:1px solid var(--line) }
+.history-scroll th { position:sticky; top:0; background:var(--panel2) }
+.history-scroll :is(th,td):first-child { text-align:left }

@@ -125,6 +125,41 @@ function drawChart() {
   }
 }
 
+const historyDialog = byId('history-dialog');
+let tableRequest = 0;
+const intervalLabel = new Intl.DateTimeFormat('mn-MN', {
+  month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+});
+
+async function refreshTable() {
+  const request = ++tableRequest;
+  try {
+    const rows = await api('?history=10min');
+    if (request !== tableRequest || !historyDialog.open) return;
+    const fragment = document.createDocumentFragment();
+    for (const row of rows) {
+      const tr = document.createElement('tr');
+      tr.insertCell().textContent = intervalLabel.format(new Date(row.recorded_at));
+      tr.insertCell().textContent = temperature(row.input_temp);
+      tr.insertCell().textContent = temperature(row.output_temp);
+      fragment.append(tr);
+    }
+    byId('history-rows').replaceChildren(fragment);
+    byId('history-message').textContent = '';
+  } catch {
+    if (request === tableRequest && historyDialog.open) {
+      byId('history-message').textContent = 'Хүснэгтийг шинэчилж чадсангүй.';
+    }
+  }
+}
+
+byId('open-history').addEventListener('click', () => {
+  byId('history-rows').replaceChildren();
+  byId('history-message').textContent = 'Хэмжилтүүдийг уншиж байна…';
+  historyDialog.showModal();
+  refreshTable();
+});
+
 async function refreshHistory() {
   try {
     history = await api('?history=1');
@@ -160,6 +195,7 @@ async function poll() {
     }
   } catch (error) {
     if (error.message === '401') {
+      if (historyDialog.open) historyDialog.close();
       token = '';
       latest = undefined;
       pending = null;
@@ -206,4 +242,4 @@ for (const button of speedButtons) {
 byId('start').addEventListener('click', () => sendCommand('start', latest.speed || 170));
 byId('stop').addEventListener('click', () => sendCommand('stop', 170));
 new ResizeObserver(drawChart).observe(canvas);
-setInterval(() => { if (token) refreshHistory(); }, MINUTE_MS);
+setInterval(() => { if (token) refreshHistory(); if (token && historyDialog.open) refreshTable(); }, MINUTE_MS);
