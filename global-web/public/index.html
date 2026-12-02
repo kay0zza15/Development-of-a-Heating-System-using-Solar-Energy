@@ -22,6 +22,12 @@
           <p class="label">Гаралтын агаар · BMP280</p>
           <div class="value-row"><span id="output-temp" class="value">—</span><span class="unit">°C</span></div>
         </div>
+        <div class="card outdoor">
+          <p class="label">Гаднах агаар · Улаанбаатар</p>
+          <div class="value-row"><span id="outdoor-temp" class="value">—</span><span class="unit">°C</span></div>
+          <p id="outdoor-time" class="card-note" role="status">Ажиглалт хүлээж байна…</p>
+          <a class="weather-source" href="https://aviationweather.gov/data/metar/?id=ZMUB">Буянт-Ухаа · METAR</a>
+        </div>
       </div>
       <p class="subtitle">Температурын зөрүү <strong id="difference">—</strong> °C</p>
       <p class="subtitle" id="updated"></p>
@@ -61,10 +67,10 @@
       <h2 id="history-title">10 минутын дундаж температур</h2>
       <form method="dialog"><button class="speed-btn" autofocus>Хаах</button></form>
     </header>
-    <p class="subtitle">12:30–17:00 · Улаанбаатарын цаг. Цаг нь интервалын эхлэл. Хэмжилтгүй бол — гэж харагдана.</p>
+    <p class="subtitle">12:30–17:00 · Улаанбаатарын цаг. Цаг нь интервалын эхлэл. Гаднах баганад тухайн цагийн хамгийн сүүлийн ажиглалт, хаалтанд станцын хэмжсэн цаг харагдана.</p>
     <p id="history-message" role="status"></p>
     <div class="history-scroll">
-      <table><thead><tr><th scope="col">Цаг</th><th scope="col">Оролт (°C)</th><th scope="col">Гаралт (°C)</th><th scope="col">Зөрүү (°C)</th></tr></thead>
+      <table><thead><tr><th scope="col">Цаг</th><th scope="col">Оролт (°C)</th><th scope="col">Гаралт (°C)</th><th scope="col">Зөрүү (°C)</th><th scope="col">Гаднах (°C)</th></tr></thead>
       <tbody id="history-rows"></tbody></table>
     </div>
   </dialog>

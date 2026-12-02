@@ -135,6 +135,40 @@ const intervalLabel = new Intl.DateTimeFormat('mn-MN', {
   timeZone: 'Asia/Ulaanbaatar', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
 });
 
+let outdoorReports = [];
+const MAX_WEATHER_AGE = 2 * 60 * MINUTE_MS;
+
+function observationAt(time, now) {
+  if (time > now) return undefined;
+  return outdoorReports.find(report => report.time <= time && time - report.time < MAX_WEATHER_AGE);
+}
+
+function paintOutdoorCells() {
+  const now = Date.now();
+  for (const cell of byId('history-rows').querySelectorAll('[data-weather-time]')) {
+    const report = observationAt(Number(cell.dataset.weatherTime), now);
+    cell.textContent = report ? temperature(report.temperature) + ' (' + intervalLabel.format(report.time) + ')' : '—';
+  }
+}
+
+async function refreshOutdoor() {
+  let failed = false;
+  try {
+    const response = await fetch('/api/weather', { signal: AbortSignal.timeout(15000) });
+    if (!response.ok) throw new Error('Weather unavailable');
+    outdoorReports = await response.json();
+  } catch {
+    failed = true;
+  }
+  const now = Date.now();
+  const report = observationAt(now, now);
+  byId('outdoor-temp').textContent = temperature(report?.temperature);
+  byId('outdoor-time').textContent = report
+    ? (failed ? 'Хадгалсан ажиглалт · ' : 'Ажигласан цаг · ') + intervalLabel.format(report.time)
+    : 'Шинэ ажиглалт алга';
+  paintOutdoorCells();
+}
+
 async function refreshTable() {
   const request = ++tableRequest;
   try {
@@ -150,9 +184,11 @@ async function refreshTable() {
         Number.isFinite(row.input_temp) && Number.isFinite(row.output_temp)
           ? row.output_temp - row.input_temp : NaN
       );
+      tr.insertCell().dataset.weatherTime = Date.parse(row.recorded_at);
       fragment.append(tr);
     }
     byId('history-rows').replaceChildren(fragment);
+    paintOutdoorCells();
     byId('history-message').textContent = '';
   } catch {
     if (request === tableRequest && historyDialog.open) {
@@ -230,6 +266,8 @@ for (const button of speedButtons) {
 byId('start').addEventListener('click', () => sendCommand('start', latest.speed || 170));
 byId('stop').addEventListener('click', () => sendCommand('stop', 170));
 new ResizeObserver(drawChart).observe(canvas);
+refreshOutdoor();
+setInterval(refreshOutdoor, 5 * MINUTE_MS);
 poll();
 refreshHistory();
 setInterval(() => {

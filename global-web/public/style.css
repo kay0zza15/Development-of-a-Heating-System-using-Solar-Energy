@@ -67,3 +67,8 @@ button:disabled{opacity:.55;cursor:default}
 .history-scroll th,.history-scroll td { padding:8px; text-align:right; border-bottom:1px solid var(--line) }
 .history-scroll th { position:sticky; top:0; background:var(--panel2) }
 .history-scroll :is(th,td):first-child { text-align:left }
+
+@media (min-width: 700px) { .cards { grid-template-columns:repeat(3,minmax(0,1fr)) } }
+.outdoor::before { background:var(--green) }
+.outdoor .value { color:var(--green) }
+.weather-source { color:var(--muted); font-size:.8rem }
