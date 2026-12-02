@@ -1,3 +1,5 @@
+import { neon } from '@neondatabase/serverless';
+
 const observationsUrl = 'https://aviationweather.gov/api/data/metar?ids=ZMUB&format=json&hours=24';
 
 export default {
@@ -15,6 +17,21 @@ export default {
         .map(row => ({ time: row.obsTime * 1000, temperature: row.temp }))
         .sort((a, b) => b.time - a.time);
       if (!observations.length) throw new Error('No observations');
+      try {
+        const sql = neon(process.env.DATABASE_URL, { fetchOptions: { signal: AbortSignal.timeout(3000) } });
+        await sql`
+          WITH expired AS (
+            DELETE FROM public.heater_weather WHERE observed_at < now() - interval '90 days'
+          )
+          INSERT INTO public.heater_weather(observed_at, temperature)
+          SELECT to_timestamp(time / 1000.0), temperature
+          FROM jsonb_to_recordset(${JSON.stringify(observations)}::jsonb)
+            AS reports(time bigint, temperature double precision)
+          ON CONFLICT (observed_at) DO NOTHING
+        `;
+      } catch {
+        console.error('Weather archive write failed');
+      }
       return Response.json(observations, { headers: { 'Cache-Control': 'public, max-age=60, s-maxage=300' } });
     } catch {
       return Response.json({ error: 'Weather unavailable' }, { status: 503, headers: { 'Cache-Control': 'no-store' } });

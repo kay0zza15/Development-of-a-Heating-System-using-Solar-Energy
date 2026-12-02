@@ -12,6 +12,10 @@ create role heater_api login password '<generated-password>';
 grant usage on schema public to heater_api;
 grant select, update on public.heater_state to heater_api;
 grant select on public.heater_history to heater_api;
+grant select, insert, delete on public.heater_weather to heater_api;
+create policy heater_weather_read on public.heater_weather for select to heater_api using (true);
+create policy heater_weather_insert on public.heater_weather for insert to heater_api with check (true);
+create policy heater_weather_cleanup on public.heater_weather for delete to heater_api using (observed_at < now() - interval '90 days');
 
 create policy heater_api_state_read on public.heater_state
   for select to heater_api using (id = 1);
@@ -22,7 +26,7 @@ create policy heater_api_history_read on public.heater_history
 ```
 
 3. Neon-ийн **Connect** хэсгээс тухайн database болон API-ийн login дүрийг сонгож connection string авна.
-4. Температурын түүхийг 30 секундийн интервал бүрд нэг удаа хадгална. Веб дээр Улаанбаатарын цагаар тухайн өдрийн 12:30–17:00 хоорондох оролт, гаралтын температурыг минутын дунджаар харуулна. ESP32 хэмжилт илгээхэд trigger нь 24 цагаас хуучин мөрүүдийг цэвэрлэнэ.
+4. Температурын түүхийг 30 секундийн интервал бүрд нэг удаа хадгална. Веб дээр Улаанбаатарын цагаар тухайн өдрийн 12:30–17:00 хоорондох оролт, гаралтын температурыг минутын дунджаар харуулна. ESP32 хэмжилт илгээхэд trigger нь 90 хоногоос хуучин мөрүүдийг цэвэрлэнэ.
 
 ## Vercel
 

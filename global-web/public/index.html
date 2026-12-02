@@ -34,8 +34,10 @@
       <p id="wifi-status" class="offline" role="status" hidden></p>
     </section>
     <section class="section" aria-label="Температурын график">
-      <h2 class="section-head">Өнөөдрийн температур · 12:30–17:00</h2>
+      <h2 class="section-head">Туршилтын температур · 12:30–17:00</h2>
       <div class="card">
+        <label for="history-day">Туршилтын өдөр</label>
+        <select id="history-day"><option value="">Өнөөдөр</option></select>
         <p class="subtitle">Улаанбаатарын цаг · 1 цэг нь 1 минутын дундаж</p>
         <p class="chart-legend"><span>● Оролт</span><span>● Гаралт</span></p>
         <button id="open-history" class="chart-button" type="button" aria-haspopup="dialog" aria-controls="history-dialog">
@@ -64,7 +66,7 @@
   </div>
   <dialog id="history-dialog" aria-labelledby="history-title">
     <header class="history-heading">
-      <h2 id="history-title">10 минутын дундаж температур</h2>
+      <h2 id="history-title">10 минутын дундаж температур · <span id="table-day"></span></h2>
       <form method="dialog"><button class="speed-btn" autofocus>Хаах</button></form>
     </header>
     <p class="subtitle">12:30–17:00 · Улаанбаатарын цаг. Цаг нь интервалын эхлэл. Гаднах баганад тухайн цагийн хамгийн сүүлийн ажиглалт, хаалтанд станцын хэмжсэн цаг харагдана.</p>

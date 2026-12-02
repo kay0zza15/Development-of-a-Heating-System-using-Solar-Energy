@@ -24,6 +24,13 @@ create table if not exists public.heater_history (
 alter table public.heater_history enable row level security;
 revoke all on public.heater_history from public;
 
+create table if not exists public.heater_weather (
+  observed_at timestamptz primary key,
+  temperature double precision not null
+);
+alter table public.heater_weather enable row level security;
+revoke all on public.heater_weather from public;
+
 create or replace function public.record_heater_history()
 returns trigger
 language plpgsql
@@ -40,7 +47,7 @@ begin
   on conflict (recorded_at) do nothing;
 
   delete from public.heater_history
-  where recorded_at < new.updated_at - interval '24 hours';
+  where recorded_at < new.updated_at - interval '90 days';
 
   return new;
 end;

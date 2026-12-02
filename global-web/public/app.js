@@ -131,6 +131,27 @@ function drawChart() {
 
 const historyDialog = byId('history-dialog');
 let tableRequest = 0;
+let graphRequest = 0;
+const dayPicker = byId('history-day');
+const dayQuery = () => dayPicker.value ? '&date=' + encodeURIComponent(dayPicker.value) : '';
+
+async function loadDays() {
+  try {
+    const days = await api('?history=days');
+    const selected = dayPicker.value;
+    dayPicker.replaceChildren(new Option('Өнөөдөр', ''));
+    for (const {day} of days) dayPicker.add(new Option(day, day));
+    if (days.some(row => row.day === selected)) dayPicker.value = selected;
+  } catch {
+    // Keep the current selection if the date list is temporarily unavailable.
+  }
+}
+
+dayPicker.addEventListener('change', () => {
+  history = [];
+  drawChart();
+  refreshHistory();
+});
 const intervalLabel = new Intl.DateTimeFormat('mn-MN', {
   timeZone: 'Asia/Ulaanbaatar', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
 });
@@ -147,7 +168,7 @@ function paintOutdoorCells() {
   const now = Date.now();
   for (const cell of byId('history-rows').querySelectorAll('[data-weather-time]')) {
     const report = observationAt(Number(cell.dataset.weatherTime), now);
-    cell.textContent = report ? temperature(report.temperature) + ' (' + intervalLabel.format(report.time) + ')' : '—';
+    cell.textContent = report ? temperature(report.temperature) + ' (' + intervalLabel.format(report.time) + ')' : (cell.dataset.archived || '—');
   }
 }
 
@@ -172,7 +193,7 @@ async function refreshOutdoor() {
 async function refreshTable() {
   const request = ++tableRequest;
   try {
-    const rows = await api('?history=10min');
+    const rows = await api('?history=10min' + dayQuery());
     if (request !== tableRequest || !historyDialog.open) return;
     const fragment = document.createDocumentFragment();
     for (const row of rows) {
@@ -184,7 +205,11 @@ async function refreshTable() {
         Number.isFinite(row.input_temp) && Number.isFinite(row.output_temp)
           ? row.output_temp - row.input_temp : NaN
       );
-      tr.insertCell().dataset.weatherTime = Date.parse(row.recorded_at);
+      const outdoor = tr.insertCell();
+      outdoor.dataset.weatherTime = Date.parse(row.recorded_at);
+      if (Number.isFinite(row.outdoor_temp)) {
+        outdoor.dataset.archived = temperature(row.outdoor_temp) + ' (' + intervalLabel.format(Date.parse(row.observed_at)) + ')';
+      }
       fragment.append(tr);
     }
     byId('history-rows').replaceChildren(fragment);
@@ -200,18 +225,23 @@ async function refreshTable() {
 byId('open-history').addEventListener('click', () => {
   byId('history-rows').replaceChildren();
   byId('history-message').textContent = 'Хэмжилтүүдийг уншиж байна…';
+  byId('table-day').textContent = dayPicker.value || 'Өнөөдөр';
   historyDialog.showModal();
   refreshTable();
 });
 
 async function refreshHistory() {
+  const request = ++graphRequest;
   try {
-    history = await api('?history=1');
+    const rows = await api('?history=1' + dayQuery());
+    if (request !== graphRequest) return;
+    history = rows;
     drawChart();
     byId('chart-status').textContent = history.some(row =>
       Number.isFinite(row.input_temp) || Number.isFinite(row.output_temp))
       ? '' : 'Графикт харуулах хэмжилт хүлээж байна.';
   } catch {
+    if (request !== graphRequest) return;
     byId('chart-status').textContent = 'Графикийг шинэчилж чадсангүй.';
   }
 }
@@ -268,6 +298,8 @@ byId('stop').addEventListener('click', () => sendCommand('stop', 170));
 new ResizeObserver(drawChart).observe(canvas);
 refreshOutdoor();
 setInterval(refreshOutdoor, 5 * MINUTE_MS);
+loadDays();
+setInterval(loadDays, 10 * MINUTE_MS);
 poll();
 refreshHistory();
 setInterval(() => {

@@ -72,3 +72,5 @@ button:disabled{opacity:.55;cursor:default}
 .outdoor::before { background:var(--green) }
 .outdoor .value { color:var(--green) }
 .weather-source { color:var(--muted); font-size:.8rem }
+
+#history-day { margin:0 0 12px 8px; padding:7px; background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:6px; font:inherit }

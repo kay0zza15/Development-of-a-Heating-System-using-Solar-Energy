@@ -41,12 +41,29 @@ export default {
         fetchOptions: { signal: AbortSignal.timeout(4000) }
       });
       if (method === 'GET') {
-        const history = new URL(request.url).searchParams.get('history');
+        const params = new URL(request.url).searchParams;
+        const history = params.get('history');
+        if (history === 'days') {
+          return reply(await sql`
+            SELECT DISTINCT (recorded_at AT TIME ZONE 'Asia/Ulaanbaatar')::date::text AS day
+            FROM public.heater_history
+            WHERE recorded_at >= now() - interval '90 days'
+              AND (recorded_at AT TIME ZONE 'Asia/Ulaanbaatar')::time >= time '12:30'
+              AND (recorded_at AT TIME ZONE 'Asia/Ulaanbaatar')::time < time '17:00'
+              AND (input_temp IS NOT NULL OR output_temp IS NOT NULL)
+            ORDER BY day DESC
+          `);
+        }
         if (history === '1' || history === '10min') {
+          const day = params.get('date');
+          if (day !== null && (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day.startsWith('0000') ||
+              !Number.isFinite(Date.parse(day)) || new Date(day).toISOString().slice(0, 10) !== day)) {
+            return reply({ error: 'Invalid date' }, 400);
+          }
           const step = history === '1' ? '1 minute' : '10 minutes';
           return reply(await sql`
             WITH bounds AS (
-              SELECT ((now() AT TIME ZONE 'Asia/Ulaanbaatar')::date + time '12:30')
+              SELECT (COALESCE(${day}::date, (now() AT TIME ZONE 'Asia/Ulaanbaatar')::date) + time '12:30')
                        AT TIME ZONE 'Asia/Ulaanbaatar' AS start_at,
                      ${step}::interval AS step
             ), averages AS (
@@ -57,10 +74,16 @@ export default {
                 AND recorded_at <= now()
               GROUP BY 1
             )
-            SELECT bucket AS recorded_at, input_temp, output_temp
+            SELECT bucket AS recorded_at, input_temp, output_temp, weather.observed_at, weather.temperature AS outdoor_temp
             FROM bounds
             CROSS JOIN LATERAL generate_series(start_at, start_at + interval '4 hours 30 minutes' - step, step) AS slots(bucket)
             LEFT JOIN averages USING (bucket)
+            LEFT JOIN LATERAL (
+              SELECT observed_at, temperature FROM public.heater_weather
+              WHERE step = interval '10 minutes' AND bucket <= now()
+                AND observed_at <= bucket AND observed_at > bucket - interval '2 hours'
+              ORDER BY observed_at DESC LIMIT 1
+            ) weather ON true
             ORDER BY bucket ASC
           `);
         }
