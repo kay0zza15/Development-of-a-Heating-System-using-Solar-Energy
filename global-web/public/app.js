@@ -3,8 +3,9 @@ const speedButtons = [...document.querySelectorAll('[data-speed]')];
 const buttons = [...speedButtons, byId('start'), byId('stop')];
 const canvas = byId('chart');
 let latest;
+let serverReachable = false;
 const MINUTE_MS = 60_000;
-const HISTORY_WINDOW_MS = 12 * 60 * MINUTE_MS;
+const HISTORY_WINDOW_MS = 6 * 60 * MINUTE_MS;
 let history = [];
 let sending = false;
 let pending;
@@ -24,7 +25,11 @@ const temperature = value => Number.isFinite(value) ? value.toFixed(1) : '—';
 
 function render() {
   const age = latest?.updated_at ? Date.now() - Date.parse(latest.updated_at) : Infinity;
-  const online = age < 20000;
+  const online = serverReachable && age < 20000;
+  const disconnected = serverReachable && latest?.updated_at && !online;
+  const wifi = byId('wifi-status');
+  wifi.hidden = !disconnected;
+  wifi.textContent = disconnected ? 'Wi-Fi салсан байж болзошгүй · ESP32-оос 20 секунд хэмжилт ирээгүй.' : '';
   const running = latest?.running;
   const selectedSpeed = pending?.action === 'speed' ? pending.speed : latest?.speed;
   byId('input-temp').textContent = temperature(latest?.input_temp);
@@ -36,7 +41,7 @@ function render() {
   byId('updated').textContent = latest?.updated_at
     ? 'Сүүлд ирсэн хэмжилт · ' + new Date(latest.updated_at).toLocaleString('mn-MN')
     : 'Хэмжилт хүлээж байна';
-  byId('status').textContent = online ? (running ? 'Ажиллаж байна' : 'Зогссон') : 'ESP32 офлайн';
+  byId('status').textContent = online ? (running ? 'Ажиллаж байна' : 'Зогссон') : (disconnected ? 'ESP32 офлайн' : 'Төлөв хүлээж байна');
   byId('dot').classList.toggle('running', online && running);
   for (const button of buttons) {
     button.disabled = !online || sending || (Boolean(pending) && button.id !== 'stop');
@@ -56,16 +61,16 @@ function drawChart() {
   const ctx = canvas.getContext('2d');
   ctx.scale(scale, scale);
   const values = history.flatMap(row => [row.input_temp, row.output_temp]).filter(Number.isFinite);
-  if (!values.length) return;
+  if (!history.length) return;
 
-  const low = Math.floor(Math.min(...values) - 1);
-  const high = Math.ceil(Math.max(...values) + 1);
+  const low = values.length ? Math.floor(Math.min(...values) - 1) : 0;
+  const high = values.length ? Math.ceil(Math.max(...values) + 1) : 40;
   const right = width - 14;
   const left = 45;
   const top = 12;
   const bottom = height - 28;
-  const end = Date.now();
-  const start = end - HISTORY_WINDOW_MS;
+  const start = Date.parse(history[0].recorded_at);
+  const end = start + HISTORY_WINDOW_MS;
   const x = time => left + Math.max(0, Math.min(1, (time - start) / HISTORY_WINDOW_MS)) * (right - left);
   const y = value => bottom - (value - low) * (bottom - top) / (high - low);
   ctx.font = '12px system-ui';
@@ -74,20 +79,24 @@ function drawChart() {
   for (let i = 0; i <= 4; i++) {
     const value = low + (high - low) * i / 4;
     const lineY = y(value);
-    ctx.fillText(value.toFixed(1) + '°', 0, lineY + 4);
+    ctx.fillText(value.toFixed(1) + '°C', 0, lineY + 4);
     ctx.beginPath();
     ctx.moveTo(left, lineY);
     ctx.lineTo(right, lineY);
     ctx.stroke();
   }
   const timeLabel = time => new Date(time).toLocaleTimeString('mn-MN', {
-    hour: '2-digit', minute: '2-digit'
+    timeZone: 'Asia/Ulaanbaatar', hourCycle: 'h23', hour: '2-digit', minute: '2-digit'
   });
   ctx.fillText(timeLabel(start), left, height - 6);
   ctx.textAlign = 'center';
   const divisions = width < 500 ? 3 : 6;
   for (let i = 1; i < divisions; i++) {
     const time = start + HISTORY_WINDOW_MS * i / divisions;
+    ctx.beginPath();
+    ctx.moveTo(x(time), top);
+    ctx.lineTo(x(time), bottom);
+    ctx.stroke();
     ctx.fillText(timeLabel(time), x(time), height - 6);
   }
   ctx.textAlign = 'right';
@@ -123,7 +132,7 @@ function drawChart() {
 const historyDialog = byId('history-dialog');
 let tableRequest = 0;
 const intervalLabel = new Intl.DateTimeFormat('mn-MN', {
-  month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+  timeZone: 'Asia/Ulaanbaatar', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
 });
 
 async function refreshTable() {
@@ -171,6 +180,7 @@ async function poll() {
   const previousPending = pending;
   try {
     latest = await api();
+    serverReachable = true;
     byId('session').textContent = '';
     const command = latest.command;
     if (!sending && pending && pending === previousPending && pending.id === latest.ack) {
@@ -189,6 +199,7 @@ async function poll() {
       byId('notice').textContent = 'ESP32-ийн баталгаажуулалт хүлээж байна…';
     }
   } catch {
+    serverReachable = false;
     byId('session').textContent = 'Сервертэй холбогдож чадсангүй. Дахин оролдож байна…';
   }
   render();

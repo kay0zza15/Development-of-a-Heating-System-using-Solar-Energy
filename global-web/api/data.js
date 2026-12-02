@@ -42,32 +42,26 @@ export default {
       });
       if (method === 'GET') {
         const history = new URL(request.url).searchParams.get('history');
-        if (history === '10min') {
+        if (history === '1' || history === '10min') {
+          const step = history === '1' ? '1 minute' : '10 minutes';
           return reply(await sql`
             WITH bounds AS (
-              SELECT date_bin(interval '10 minutes', now(), timestamptz '2000-01-01 UTC') AS latest
+              SELECT ((now() AT TIME ZONE 'Asia/Ulaanbaatar')::date + time '12:30')
+                       AT TIME ZONE 'Asia/Ulaanbaatar' AS start_at,
+                     ${step}::interval AS step
             ), averages AS (
-              SELECT date_bin(interval '10 minutes', recorded_at, timestamptz '2000-01-01 UTC') AS bucket,
+              SELECT date_bin(step, recorded_at, start_at) AS bucket,
                      avg(input_temp) AS input_temp, avg(output_temp) AS output_temp
               FROM public.heater_history, bounds
-              WHERE recorded_at >= latest - interval '710 minutes' AND recorded_at <= now()
+              WHERE recorded_at >= start_at AND recorded_at < start_at + interval '6 hours'
+                AND recorded_at <= now()
               GROUP BY 1
             )
             SELECT bucket AS recorded_at, input_temp, output_temp
             FROM bounds
-            CROSS JOIN LATERAL generate_series(latest - interval '710 minutes', latest, interval '10 minutes') AS slots(bucket)
+            CROSS JOIN LATERAL generate_series(start_at, start_at + interval '6 hours' - step, step) AS slots(bucket)
             LEFT JOIN averages USING (bucket)
-            ORDER BY bucket DESC
-          `);
-        }
-        if (history === '1') {
-          return reply(await sql`
-            SELECT date_trunc('minute', recorded_at) AS recorded_at,
-                   avg(input_temp) AS input_temp, avg(output_temp) AS output_temp
-            FROM public.heater_history
-            WHERE recorded_at >= date_trunc('minute', now()) - interval '719 minutes'
-            GROUP BY 1
-            ORDER BY recorded_at ASC
+            ORDER BY bucket ASC
           `);
         }
         return reply(requiredState(await sql`
