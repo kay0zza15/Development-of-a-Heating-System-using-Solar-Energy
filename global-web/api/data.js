@@ -53,13 +53,13 @@ export default {
               SELECT date_bin(step, recorded_at, start_at) AS bucket,
                      avg(input_temp) AS input_temp, avg(output_temp) AS output_temp
               FROM public.heater_history, bounds
-              WHERE recorded_at >= start_at AND recorded_at < start_at + interval '6 hours'
+              WHERE recorded_at >= start_at AND recorded_at < start_at + interval '4 hours 30 minutes'
                 AND recorded_at <= now()
               GROUP BY 1
             )
             SELECT bucket AS recorded_at, input_temp, output_temp
             FROM bounds
-            CROSS JOIN LATERAL generate_series(start_at, start_at + interval '6 hours' - step, step) AS slots(bucket)
+            CROSS JOIN LATERAL generate_series(start_at, start_at + interval '4 hours 30 minutes' - step, step) AS slots(bucket)
             LEFT JOIN averages USING (bucket)
             ORDER BY bucket ASC
           `);

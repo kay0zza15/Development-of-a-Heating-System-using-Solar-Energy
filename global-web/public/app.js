@@ -5,7 +5,7 @@ const canvas = byId('chart');
 let latest;
 let serverReachable = false;
 const MINUTE_MS = 60_000;
-const HISTORY_WINDOW_MS = 6 * 60 * MINUTE_MS;
+const HISTORY_WINDOW_MS = 270 * MINUTE_MS;
 let history = [];
 let sending = false;
 let pending;
@@ -90,7 +90,7 @@ function drawChart() {
   });
   ctx.fillText(timeLabel(start), left, height - 6);
   ctx.textAlign = 'center';
-  const divisions = width < 500 ? 3 : 6;
+  const divisions = width < 600 ? 3 : 9;
   for (let i = 1; i < divisions; i++) {
     const time = start + HISTORY_WINDOW_MS * i / divisions;
     ctx.beginPath();
@@ -146,6 +146,10 @@ async function refreshTable() {
       tr.insertCell().textContent = intervalLabel.format(new Date(row.recorded_at));
       tr.insertCell().textContent = temperature(row.input_temp);
       tr.insertCell().textContent = temperature(row.output_temp);
+      tr.insertCell().textContent = temperature(
+        Number.isFinite(row.input_temp) && Number.isFinite(row.output_temp)
+          ? row.output_temp - row.input_temp : NaN
+      );
       fragment.append(tr);
     }
     byId('history-rows').replaceChildren(fragment);
