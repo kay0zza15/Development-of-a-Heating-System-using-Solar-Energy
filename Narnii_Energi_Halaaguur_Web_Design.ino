@@ -35,7 +35,7 @@ bool bmp280_ok = false;
 bool bmp180_ok = false;
 bool motorRunning = false;
 bool pwmReady = false;
-int motorSpeed = 170; // Default: medium speed
+int motorSpeed = 128; // Start at 50% duty by default
 
 // ===== Motor control =====
 void motorStart(int speed) {
@@ -131,7 +131,7 @@ void syncCloud() {
       String action = command["action"] | "";
       int speed = command["speed"] | -1;
       if (strlen(id) == 36 && lastAppliedCommand != id &&
-          (speed == 85 || speed == 170 || speed == 255)) {
+          (speed == 64 || speed == 85 || speed == 128 || speed == 170 || speed == 191 || speed == 255)) {
         if (action == "start") {
           if (!pwmReady) {
             http.end();

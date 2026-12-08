@@ -31,7 +31,7 @@ function render() {
   wifi.hidden = !disconnected;
   wifi.textContent = disconnected ? 'Wi-Fi салсан байж болзошгүй · ESP32-оос 20 секунд хэмжилт ирээгүй.' : '';
   const running = latest?.running;
-  const selectedSpeed = pending?.action === 'speed' ? pending.speed : latest?.speed;
+  const selectedSpeed = running === false ? 0 : latest?.speed;
   byId('input-temp').textContent = temperature(latest?.input_temp);
   byId('output-temp').textContent = temperature(latest?.output_temp);
   byId('difference').textContent = temperature(
@@ -47,7 +47,9 @@ function render() {
     button.disabled = !online || sending || (Boolean(pending) && button.id !== 'stop');
   }
   for (const button of speedButtons) {
-    button.classList.toggle('selected', Number(button.dataset.speed) === selectedSpeed);
+    const selected = Number(button.dataset.speed) === selectedSpeed;
+    button.classList.toggle('selected', selected);
+    button.setAttribute('aria-pressed', String(selected));
   }
 }
 
@@ -291,10 +293,14 @@ async function sendCommand(action, speed) {
 }
 
 for (const button of speedButtons) {
-  button.addEventListener('click', () => sendCommand('speed', Number(button.dataset.speed)));
+  button.addEventListener('click', () => {
+    const speed = Number(button.dataset.speed);
+    if (speed === 0) sendCommand('stop', 255);
+    else sendCommand('start', speed);
+  });
 }
-byId('start').addEventListener('click', () => sendCommand('start', latest.speed || 170));
-byId('stop').addEventListener('click', () => sendCommand('stop', 170));
+byId('start').addEventListener('click', () => sendCommand('start', latest.speed || 128));
+byId('stop').addEventListener('click', () => sendCommand('stop', 255));
 new ResizeObserver(drawChart).observe(canvas);
 refreshOutdoor();
 setInterval(refreshOutdoor, 5 * MINUTE_MS);

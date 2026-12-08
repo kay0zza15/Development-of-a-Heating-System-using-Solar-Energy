@@ -116,7 +116,7 @@ export default {
 
       if (!('action' in body)) return reply({ error: 'Device authorization required' }, 401);
       const { action, speed } = body;
-      if (!['start', 'stop', 'speed'].includes(action) || ![85, 170, 255].includes(speed)) {
+      if (!['start', 'stop', 'speed'].includes(action) || ![64, 85, 128, 170, 191, 255].includes(speed)) {
         return reply({ error: 'Invalid command' }, 400);
       }
       const command = { id: randomUUID(), action, speed, expires_at: Date.now() + 20000 };
