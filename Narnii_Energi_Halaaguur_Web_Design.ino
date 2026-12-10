@@ -156,6 +156,9 @@ void syncCloud() {
   if (status == HTTP_CODE_OK) {
     JsonDocument command;
     if (!deserializeJson(command, http.getString())) {
+      if (command["solar_saved"].is<bool>() && !command["solar_saved"].as<bool>()) {
+        Serial.println("Solar sample NOT saved: check database migration.");
+      }
       const char* id = command["id"] | "";
       String action = command["action"] | "";
       int speed = command["speed"] | -1;

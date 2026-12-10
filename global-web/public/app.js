@@ -195,7 +195,12 @@ async function refreshOutdoor() {
 async function refreshTable() {
   const request = ++tableRequest;
   try {
-    const rows = await api('?history=10min' + dayQuery());
+    const [rows, solar] = await Promise.all([
+      api('?history=10min' + dayQuery()),
+      fetch('/api/solar?window=heater' + dayQuery(), {signal:AbortSignal.timeout(5000)})
+        .then(r=>r.ok?r.json():null).catch(()=>null)
+    ]);
+    const solarByTime = new Map((solar?.history || []).map(r=>[Date.parse(r.recorded_at),r]));
     if (request !== tableRequest || !historyDialog.open) return;
     const fragment = document.createDocumentFragment();
     for (const row of rows) {
@@ -212,6 +217,10 @@ async function refreshTable() {
       if (Number.isFinite(row.outdoor_temp)) {
         outdoor.dataset.archived = temperature(row.outdoor_temp) + ' (' + intervalLabel.format(Date.parse(row.observed_at)) + ')';
       }
+      const sun = solarByTime.get(Date.parse(row.recorded_at));
+      tr.insertCell().textContent = Number.isFinite(sun?.voltage_mv) ? sun.voltage_mv.toFixed(2) : '—';
+      tr.insertCell().textContent = Number.isFinite(sun?.current_ma) ? sun.current_ma.toFixed(2) : '—';
+      tr.insertCell().textContent = sun?.samples ? sun.valid_samples + '/' + sun.samples : '—';
       fragment.append(tr);
     }
     byId('history-rows').replaceChildren(fragment);

@@ -106,29 +106,33 @@ export default {
             !Number.isFinite(mv) || mv < 0 || mv > 5000 || typeof valid !== 'boolean')) {
           return reply({ error: 'Invalid solar telemetry' }, 400);
         }
-        const update = sql`
+        const row = requiredState(await sql`
           UPDATE public.heater_state
           SET input_temp = ${input_temp}, output_temp = ${output_temp},
               running = ${running}, speed = ${speed},
               ack = COALESCE(${ack}::uuid, ack), updated_at = now()
           WHERE id = 1
           RETURNING ack, command
-        `;
-        // Keep the legacy firmware compatible. Atomic state + solar insert for new firmware.
-        const results = hasSolar ? await sql.transaction([
-          update,
-          sql`
-            INSERT INTO public.heater_solar (recorded_at, raw, voltage_mv, measurement_valid)
-            VALUES (date_bin(interval '10 seconds', now(), timestamptz '2000-01-01 00:00:00+00'),
-                    ${raw}, ${mv}, ${valid && raw >= 1 && raw < 4090 && mv >= 150 && mv < 3100})
-            ON CONFLICT (recorded_at) DO NOTHING
-          `
-        ]) : [await update];
-        const row = requiredState(results[0]);
+        `);
+        let solarSaved = null;
+        if (hasSolar) {
+          try {
+            await sql`
+              INSERT INTO public.heater_solar (recorded_at, raw, voltage_mv, measurement_valid)
+              VALUES (date_bin(interval '10 seconds', now(), timestamptz '2000-01-01 00:00:00+00'),
+                      ${raw}, ${mv}, ${valid && raw >= 1 && raw < 4090 && mv >= 150 && mv < 3100})
+              ON CONFLICT (recorded_at) DO NOTHING
+            `;
+            solarSaved = true;
+          } catch {
+            solarSaved = false;
+            console.error('Solar sample storage failed');
+          }
+        }
         const command = row.command;
         return reply(command && command.id !== row.ack && command.expires_at > Date.now()
-          ? { id: command.id, action: command.action, speed: command.speed }
-          : {});
+          ? { id: command.id, action: command.action, speed: command.speed, solar_saved: solarSaved }
+          : { solar_saved: solarSaved });
       }
 
       if (!('action' in body)) return reply({ error: 'Device authorization required' }, 401);
