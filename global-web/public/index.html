@@ -1,104 +1,112 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="mn">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Нарны энерги ашигласан халаагуурын систем</title>
-  <link rel="stylesheet" href="/style.css">
-  <script src="/app.js" defer></script>
-  <script src="/solar.js" defer></script>
+  <meta name="theme-color" content="#0c1320">
+  <title>Нарны эрчим хүч ашигласан халаагуурын систем</title>
+  <link rel="stylesheet" href="/style.css?v=20261210-design">
+  <script src="/app.js?v=20261210-design" defer></script>
+  <script src="/solar.js?v=20261210-design" defer></script>
 </head>
 <body>
+<a class="skip-link" href="#dashboard">Үндсэн мэдээлэл рүү</a>
 <main class="wrap">
-  <header class="hero"><div class="brand">☀ SOLAR THERMAL SYSTEM</div><h1>Нарны энерги ашигласан халаагуурын систем</h1><p class="subtitle">Агаарын температурыг хянах болон сэнсний ажиллагааг удирдах систем.</p></header>
+  <header class="hero">
+    <div class="topbar">
+      <div class="identity"><span class="brand-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></span><div><div class="brand">SOLAR THERMAL</div><div class="brand-sub">Хяналт · Удирдлага</div></div></div>
+      <div class="device-pill" id="device-connection" data-state="waiting" role="status"><span class="connection-dot"></span><span id="device-connection-label">Холболт шалгаж байна</span></div>
+    </div>
+    <div class="hero-body">
+      <div><p class="eyebrow">НАРНЫ ЭРЧИМ ХҮЧ · ХЯНАЛТЫН СИСТЕМ</p>
+      <h1>Нарны эрчим хүч ашигласан халаагуурын систем</h1>
+      <p class="subtitle">Агаарын температур, нарны мэдрэгч болон сэнсний ажиллагааг нэг дор хянах.</p></div>
+      <div class="hero-meta"><span class="meta-label">БАЙРШИЛ</span><strong>Улаанбаатар</strong><span>UTC+8 · ESP32</span></div>
+    </div>
+    <nav class="nav" aria-label="Хяналтын хэсгүүд"><a href="#temperature">Температур</a><a href="#solar">Нарны хэмжилт</a><a href="#experiment">Туршилт</a><a href="#motor">Сэнсний удирдлага</a></nav>
+  </header>
   <p id="session" role="status"></p>
   <div id="dashboard">
-    <section class="section" aria-label="Температур">
-      <h2 class="section-head">Температурын хяналт</h2><div class="cards">
-        <div class="card">
-          <p class="label">Оролтын агаар · BMP180</p>
+    <section class="section temperature-section" id="temperature" aria-label="Температур">
+      <div class="section-heading"><div><p class="eyebrow">01 / БОДИТ ХУГАЦААНЫ ХЯНАЛТ</p><h2 class="section-head">Температурын хяналт</h2></div><span class="section-caption">BMP180 · BMP280 · METAR</span></div>
+      <div class="cards temperature-cards">
+        <div class="card metric inlet">
+          <div class="metric-head"><p class="label">Оролтын агаар</p><span class="metric-symbol" aria-hidden="true">↓</span></div>
           <div class="value-row"><span id="input-temp" class="value">—</span><span class="unit">°C</span></div>
+          <p class="card-note">BMP180 · Оролтын мэдрэгч</p>
         </div>
-        <div class="card output">
-          <p class="label">Гаралтын агаар · BMP280</p>
+        <div class="card metric output">
+          <div class="metric-head"><p class="label">Гаралтын агаар</p><span class="metric-symbol" aria-hidden="true">↑</span></div>
           <div class="value-row"><span id="output-temp" class="value">—</span><span class="unit">°C</span></div>
+          <p class="card-note">BMP280 · Гаралтын мэдрэгч</p>
         </div>
-        <div class="card outdoor">
-          <p class="label">Гаднах агаар · Улаанбаатар</p>
+        <div class="card metric difference">
+          <div class="metric-head"><p class="label">Температурын зөрүү</p><span class="metric-symbol" aria-hidden="true">Δ</span></div>
+          <div class="value-row"><span id="difference" class="value">—</span><span class="unit">°C</span></div>
+          <p class="card-note">Гаралт − Оролт</p>
+        </div>
+        <div class="card metric outdoor">
+          <div class="metric-head"><p class="label">Гаднах агаар</p><span class="metric-symbol" aria-hidden="true">◎</span></div>
           <div class="value-row"><span id="outdoor-temp" class="value">—</span><span class="unit">°C</span></div>
           <p id="outdoor-time" class="card-note" role="status">Ажиглалт хүлээж байна…</p>
           <a class="weather-source" href="https://aviationweather.gov/data/metar/?id=ZMUB">Буянт-Ухаа · METAR</a>
         </div>
       </div>
-      <p class="subtitle">Температурын зөрүү <strong id="difference">—</strong> °C</p>
-      <p class="subtitle" id="updated"></p>
+      <div class="reading-meta"><span class="tiny-dot" aria-hidden="true"></span><p class="subtitle" id="updated"></p></div>
       <p id="wifi-status" class="offline" role="status" hidden></p>
     </section>
-    <section class="section" aria-label="Температурын график">
-      <h2 class="section-head">Туршилтын температур · 12:30–17:00</h2>
-      <div class="card">
-        <label for="history-day">Туршилтын өдөр</label>
-        <select id="history-day"><option value="">Өнөөдөр</option></select>
-        <p class="subtitle">Улаанбаатарын цаг · 1 цэг нь 1 минутын дундаж</p>
-        <p class="chart-legend"><span>● Оролт</span><span>● Гаралт</span></p>
-        <button id="open-history" class="chart-button" type="button" aria-haspopup="dialog" aria-controls="history-dialog">
-          <canvas id="chart" aria-label="Оролт, гаралтын температурын график" role="img"></canvas>
-          <span>10 минутын хүснэгт харах</span>
-        </button>
-        <p id="chart-status" class="subtitle" role="status"></p>
+    <section class="section experiment-section" id="experiment" aria-label="Температурын график">
+      <div class="section-heading"><div><p class="eyebrow">02 / ТУРШИЛТЫН ТҮҮХ</p><h2 class="section-head">Температурын график</h2></div></div>
+      <div class="card chart-card">
+        <div class="toolbar"><div class="toolbar-title"><strong>Температурын өөрчлөлт</strong><p class="card-note">12:30–17:00 · 1 минутын дундаж</p></div><div class="field"><label for="history-day">Огноо</label><select id="history-day"><option value="">Өнөөдөр</option></select></div></div>
+        <p class="chart-legend"><span><i></i>Оролт</span><span><i></i>Гаралт</span></p>
+        <canvas id="chart" aria-label="Оролт, гаралтын температурын график" role="img"></canvas>
+        <p id="chart-status" class="subtitle chart-message" role="status"></p>
+        <div class="chart-footer"><span class="card-note">Улаанбаатарын цаг</span><button id="open-history" class="chart-button" type="button" aria-haspopup="dialog" aria-controls="history-dialog">10 минутын хүснэгт <span aria-hidden="true">→</span></button></div>
       </div>
     </section>
-    <section class="section" aria-label="Нарны цацрагийн хэмжилт">
-      <h2 class="section-head">Нарны цацрагийн хэмжилт</h2>
-      <div class="cards">
-        <div class="card"><p class="label">Шунтын хүчдэл</p><div class="value-row"><span id="solar-voltage" class="value">—</span><span class="unit">мВ</span></div></div>
-        <div class="card"><p class="label">Гүйдэл</p><div class="value-row"><span id="solar-current" class="value">—</span><span class="unit">мА</span></div></div>
-        <div class="card"><p class="label">ADC RAW</p><div class="value-row"><span id="solar-raw" class="value">—</span></div></div>
-      </div>
-      <p id="solar-status" class="subtitle" role="status">Хэмжилт хүлээж байна…</p>
-      <p class="subtitle">Нарны цацрагийн эрчим (Вт/м²): Калибровк хийгдээгүй.</p>
-      <div class="card">
-        <label for="solar-day">Туршилтын өдөр</label>
-        <input type="date" id="solar-day">
-        <button type="button" id="solar-export" class="speed-btn" disabled>CSV татах</button>
-        <p class="subtitle">Улаанбаатарын цаг · 10:00–16:00 · 10 минутын дундаж. Өгөгдөл автоматаар цугларна.</p>
-        <canvas id="solar-chart" style="width:100%;height:220px" aria-label="Нарны хавтангийн хүчдэлийн график" role="img"></canvas>
-        <p id="solar-history-status" class="subtitle" role="status"></p>
-        <div class="history-scroll"><table><thead><tr><th>Цаг</th><th>Хүчдэл (мВ)</th><th>Гүйдэл (мА)</th><th>Хэмжилт</th><th>Хүчинтэй</th></tr></thead><tbody id="solar-rows"></tbody></table></div>
+    <section class="section motor-section" id="motor" aria-label="Сэнсний удирдлага">
+      <div class="section-heading"><div><p class="eyebrow">03 / УДИРДЛАГА</p><h2 class="section-head">Сэнсний удирдлага</h2></div></div>
+      <div class="card motor-panel">
+        <div class="motor-top"><span class="fan-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="24" cy="24" r="21"/><path d="M24 20C13 11 21 5 27 10c4 3 2 9 0 12M28 24c9-11 15-3 10 3-3 4-9 2-12 0M24 28c11 9 3 15-3 10-4-3-2-9 0-12M20 24c-9 11-15 3-10-3 3-4 9-2 12 0"/><circle cx="24" cy="24" r="4"/></svg></span><div><p class="card-note">TB6612FNG · PWM</p><div class="status"><span class="dot" id="dot"></span><span id="status">Төлөв хүлээж байна</span></div></div></div>
+        <div class="speed-readout"><span class="label">Идэвхтэй түвшин</span><div class="value-row"><span id="motor-speed-display" class="value">—</span><span class="unit">%</span></div><div class="speed-track" aria-hidden="true"><div id="motor-speed-fill"></div></div></div>
+        <div class="speed-title">Хурд сонгох</div>
+        <div class="speed-row">
+          <button class="speed-btn" data-speed="0" aria-pressed="false" disabled>0%</button>
+          <button class="speed-btn" data-speed="64" aria-pressed="false" disabled>25%</button>
+          <button class="speed-btn" data-speed="128" aria-pressed="false" disabled>50%</button>
+          <button class="speed-btn" data-speed="191" aria-pressed="false" disabled>75%</button>
+          <button class="speed-btn" data-speed="255" aria-pressed="false" disabled>100%</button>
+        </div>
+        <div class="action-row"><button class="start" id="start" disabled><span aria-hidden="true">▶</span> Асаах</button><button class="stop" id="stop" disabled><span aria-hidden="true">■</span> Зогсоох</button></div>
+        <p id="notice" role="status"></p>
       </div>
     </section>
-    <section class="section motor-panel" aria-label="Сэнсний удирдлага">
-      <h2 class="section-head">Сэнсний удирдлага</h2><div class="motor-top">
-        <div class="status"><span class="dot" id="dot"></span><span id="status">Төлөв хүлээж байна</span></div>
+    <section class="section solar-section" id="solar" aria-label="Нарны цацрагийн хэмжилт">
+      <div class="section-heading"><div><p class="eyebrow">04 / НАРНЫ МЭДРЭГЧ</p><h2 class="section-head">Нарны цацрагийн хэмжилт</h2></div><span class="section-caption">GPIO34 · 4.7 Ω</span></div>
+      <div class="cards solar-cards">
+        <div class="card metric solar-metric"><div class="metric-head"><p class="label">Шунтын хүчдэл</p><span class="metric-symbol" aria-hidden="true">V</span></div><div class="value-row"><span id="solar-voltage" class="value">—</span><span class="unit">мВ</span></div><p class="card-note">ADC хэмжилт</p></div>
+        <div class="card metric solar-metric"><div class="metric-head"><p class="label">Гүйдэл</p><span class="metric-symbol" aria-hidden="true">I</span></div><div class="value-row"><span id="solar-current" class="value">—</span><span class="unit">мА</span></div><p class="card-note">I = U / R</p></div>
+        <div class="card metric raw-metric"><div class="metric-head"><p class="label">ADC RAW</p><span class="metric-symbol" aria-hidden="true">∿</span></div><div class="value-row"><span id="solar-raw" class="value">—</span></div><p class="card-note">12 бит · 0–4095</p></div>
+        <div class="card metric irradiance"><div class="metric-head"><p class="label">Цацрагийн эрчим</p><span class="metric-symbol" aria-hidden="true">☀</span></div><div class="value-row"><span class="value">—</span><span class="unit">Вт/м²</span></div><p class="calibration-note">Калибровк хийгдээгүй</p></div>
       </div>
-      <div class="speed-title">Сэнсний хурдны түвшин</div>
-      <div class="speed-row">
-        <button class="speed-btn" data-speed="0" aria-pressed="false" disabled>0%</button>
-        <button class="speed-btn" data-speed="64" aria-pressed="false" disabled>25%</button>
-        <button class="speed-btn" data-speed="128" aria-pressed="false" disabled>50%</button>
-        <button class="speed-btn" data-speed="191" aria-pressed="false" disabled>75%</button>
-        <button class="speed-btn" data-speed="255" aria-pressed="false" disabled>100%</button>
+      <div class="reading-meta"><span class="tiny-dot" aria-hidden="true"></span><p id="solar-status" class="subtitle" role="status">Хэмжилт хүлээж байна…</p></div>
+      <div class="card solar-history">
+        <div class="toolbar"><div class="toolbar-title"><strong>Нарны хэмжилтийн түүх</strong><p class="card-note">10:00–16:00 · 10 минутын дундаж</p></div><div class="toolbar-actions"><div class="field"><label for="solar-day">Огноо</label><input type="date" id="solar-day"></div><button type="button" id="solar-export" class="speed-btn export-btn" disabled><span aria-hidden="true">↓</span> CSV татах</button></div></div>
+        <div class="solar-detail">
+          <div class="solar-plot"><p class="chart-legend solar-legend"><span><i></i>Шунтын хүчдэл (мВ)</span></p><canvas id="solar-chart" aria-label="Нарны хавтангийн хүчдэлийн график" role="img"></canvas><p id="solar-history-status" class="subtitle chart-message" role="status"></p><p class="card-note">Өгөгдлийг 10 секунд тутам автоматаар хүлээн авна. Хүчин төгөлдөр бус хэмжилтийг дундажлахгүй.</p></div>
+          <div class="solar-table"><p class="table-title">10 минутын хэмжилт</p><div class="history-scroll"><table><thead><tr><th scope="col">Цаг</th><th scope="col">мВ</th><th scope="col">мА</th><th scope="col">Нийт</th><th scope="col">Хүчинтэй</th></tr></thead><tbody id="solar-rows"></tbody></table></div></div>
+        </div>
       </div>
-      <div class="action-row">
-        <button class="start" id="start" disabled>Асаах</button>
-        <button class="stop" id="stop" disabled>Зогсоох</button>
-      </div>
-      <p id="notice" role="status"></p>
     </section>
   </div>
+  <footer class="footer"><span>SOLAR THERMAL · Хяналтын систем</span><span>ESP32 · Vercel · Neon PostgreSQL</span></footer>
   <dialog id="history-dialog" aria-labelledby="history-title">
-    <header class="history-heading">
-      <h2 id="history-title">10 минутын дундаж хэмжилт · <span id="table-day"></span></h2>
-      <form method="dialog"><button class="speed-btn" autofocus>Хаах</button></form>
-    </header>
+    <header class="history-heading"><div><p class="eyebrow">ТУРШИЛТЫН ӨГӨГДӨЛ</p><h2 id="history-title">10 минутын дундаж хэмжилт · <span id="table-day"></span></h2></div><form method="dialog"><button class="speed-btn" autofocus>Хаах ×</button></form></header>
     <p class="subtitle">12:30–17:00 · Улаанбаатарын цаг. Цаг нь интервалын эхлэл. Гаднах баганад тухайн цагийн хамгийн сүүлийн ажиглалт, хаалтанд станцын хэмжсэн цаг харагдана.</p>
     <p id="history-message" role="status"></p>
-    <div class="history-scroll">
-      <table><thead><tr><th scope="col">Цаг</th><th scope="col">Оролт (°C)</th><th scope="col">Гаралт (°C)</th><th scope="col">Зөрүү (°C)</th><th scope="col">Гаднах (°C)</th><th scope="col">Нарны хүчдэл (мВ)</th><th scope="col">Нарны гүйдэл (мА)</th><th scope="col">Хүчинтэй / нийт</th></tr></thead>
-      <tbody id="history-rows"></tbody></table>
-    </div>
+    <div class="history-scroll"><table><thead><tr><th scope="col">Цаг</th><th scope="col">Оролт (°C)</th><th scope="col">Гаралт (°C)</th><th scope="col">Зөрүү (°C)</th><th scope="col">Гаднах (°C)</th><th scope="col">Нарны хүчдэл (мВ)</th><th scope="col">Нарны гүйдэл (мА)</th><th scope="col">Хүчинтэй / нийт</th></tr></thead><tbody id="history-rows"></tbody></table></div>
   </dialog>
 </main>
 </body>
 </html>
-

@@ -20,7 +20,7 @@
     const l=48,r=w-12,t=15,b=h-30;
     const x=i=>l+i*(r-l)/Math.max(1,rows.length);
     const y=v=>b-v/high*(b-t);
-    c.font='11px system-ui';c.fillStyle='#9bb0c7';c.strokeStyle='#25425f';
+    c.font='11px system-ui';c.fillStyle='#9bb0c7';c.strokeStyle='#2b3b50';
     for(let j=0;j<=4;j++){const v=high*j/4;c.fillText(v.toFixed(0),2,y(v)+4);c.beginPath();c.moveTo(l,y(v));c.lineTo(r,y(v));c.stroke();}
     c.fillText('мВ',2,10);
     c.textAlign='center';

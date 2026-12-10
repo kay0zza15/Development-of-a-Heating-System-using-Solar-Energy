@@ -27,11 +27,17 @@ function render() {
   const age = latest?.updated_at ? Date.now() - Date.parse(latest.updated_at) : Infinity;
   const online = serverReachable && age < 20000;
   const disconnected = serverReachable && latest?.updated_at && !online;
+  const connection = byId('device-connection');
+  connection.dataset.state = online ? 'online' : (!serverReachable || disconnected) ? 'offline' : 'waiting';
+  byId('device-connection-label').textContent = online ? 'ESP32 онлайн' : !serverReachable ? 'Сервер офлайн' : disconnected ? 'ESP32 офлайн' : 'Хэмжилт хүлээж байна';
   const wifi = byId('wifi-status');
   wifi.hidden = !disconnected;
   wifi.textContent = disconnected ? 'Wi-Fi салсан байж болзошгүй · ESP32-оос 20 секунд хэмжилт ирээгүй.' : '';
   const running = latest?.running;
   const selectedSpeed = running === false ? 0 : latest?.speed;
+  const percent = online && Number.isFinite(selectedSpeed) ? Math.round(selectedSpeed / 255 * 100) : null;
+  byId('motor-speed-display').textContent = percent === null ? '—' : String(percent);
+  byId('motor-speed-fill').style.width = (percent ?? 0) + '%';
   byId('input-temp').textContent = temperature(latest?.input_temp);
   byId('output-temp').textContent = temperature(latest?.output_temp);
   byId('difference').textContent = temperature(
@@ -39,7 +45,7 @@ function render() {
       ? latest.output_temp - latest.input_temp : NaN
   );
   byId('updated').textContent = latest?.updated_at
-    ? 'Сүүлд ирсэн хэмжилт · ' + new Date(latest.updated_at).toLocaleString('mn-MN')
+    ? 'Сүүлд ирсэн хэмжилт · ' + new Date(latest.updated_at).toLocaleString('mn-MN', {timeZone:'Asia/Ulaanbaatar'})
     : 'Хэмжилт хүлээж байна';
   byId('status').textContent = online ? (running ? 'Ажиллаж байна' : 'Зогссон') : (disconnected ? 'ESP32 офлайн' : 'Төлөв хүлээж байна');
   byId('dot').classList.toggle('running', online && running);
@@ -68,7 +74,7 @@ function drawChart() {
   const low = values.length ? Math.floor(Math.min(...values) - 1) : 0;
   const high = values.length ? Math.ceil(Math.max(...values) + 1) : 40;
   const right = width - 14;
-  const left = 45;
+  const left = 58;
   const top = 12;
   const bottom = height - 28;
   const start = Date.parse(history[0].recorded_at);
@@ -76,7 +82,7 @@ function drawChart() {
   const x = time => left + Math.max(0, Math.min(1, (time - start) / HISTORY_WINDOW_MS)) * (right - left);
   const y = value => bottom - (value - low) * (bottom - top) / (high - low);
   ctx.font = '12px system-ui';
-  ctx.strokeStyle = '#25425f';
+  ctx.strokeStyle = '#2b3b50';
   ctx.fillStyle = '#9bb0c7';
   for (let i = 0; i <= 4; i++) {
     const value = low + (high - low) * i / 4;
