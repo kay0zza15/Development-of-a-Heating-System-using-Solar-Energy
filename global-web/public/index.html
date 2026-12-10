@@ -6,6 +6,7 @@
   <title>Нарны энерги ашигласан халаагуурын систем</title>
   <link rel="stylesheet" href="/style.css">
   <script src="/app.js" defer></script>
+  <script src="/solar.js" defer></script>
 </head>
 <body>
 <main class="wrap">
@@ -45,6 +46,25 @@
           <span>10 минутын хүснэгт харах</span>
         </button>
         <p id="chart-status" class="subtitle" role="status"></p>
+      </div>
+    </section>
+    <section class="section" aria-label="Нарны цацрагийн хэмжилт">
+      <h2 class="section-head">Нарны цацрагийн хэмжилт</h2>
+      <div class="cards">
+        <div class="card"><p class="label">Шунтын хүчдэл</p><div class="value-row"><span id="solar-voltage" class="value">—</span><span class="unit">мВ</span></div></div>
+        <div class="card"><p class="label">Гүйдэл</p><div class="value-row"><span id="solar-current" class="value">—</span><span class="unit">мА</span></div></div>
+        <div class="card"><p class="label">ADC RAW</p><div class="value-row"><span id="solar-raw" class="value">—</span></div></div>
+      </div>
+      <p id="solar-status" class="subtitle" role="status">Хэмжилт хүлээж байна…</p>
+      <p class="subtitle">Нарны цацрагийн эрчим (Вт/м²): Калибровк хийгдээгүй.</p>
+      <div class="card">
+        <label for="solar-day">Туршилтын өдөр</label>
+        <input type="date" id="solar-day">
+        <button type="button" id="solar-export" class="speed-btn" disabled>CSV татах</button>
+        <p class="subtitle">Улаанбаатарын цаг · 10:00–16:00 · 10 минутын дундаж. Өгөгдөл автоматаар цугларна.</p>
+        <canvas id="solar-chart" style="width:100%;height:220px" aria-label="Нарны хавтангийн хүчдэлийн график" role="img"></canvas>
+        <p id="solar-history-status" class="subtitle" role="status"></p>
+        <div class="history-scroll"><table><thead><tr><th>Цаг</th><th>Хүчдэл (мВ)</th><th>Гүйдэл (мА)</th><th>Хэмжилт</th><th>Хүчинтэй</th></tr></thead><tbody id="solar-rows"></tbody></table></div>
       </div>
     </section>
     <section class="section motor-panel" aria-label="Сэнсний удирдлага">

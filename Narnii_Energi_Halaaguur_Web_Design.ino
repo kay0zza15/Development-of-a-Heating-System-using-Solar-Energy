@@ -27,6 +27,27 @@
 #define MOTOR_FREQ 1000
 #define MOTOR_RES  8  // PWM duty: 0-255
 
+// ===== Solar irradiance sensor (uncalibrated) =====
+const int SOLAR_PIN = 34;
+const float SOLAR_SHUNT_OHM = 4.7f;
+const int SOLAR_ADC_SAMPLES = 100;
+struct SolarReading {
+  float raw;
+  float mv;
+  bool valid;
+};
+SolarReading readSolar() {
+  float rawSum = 0, mvSum = 0;
+  for (int i = 0; i < SOLAR_ADC_SAMPLES; i++) {
+    rawSum += analogRead(SOLAR_PIN);
+    mvSum += analogReadMilliVolts(SOLAR_PIN);
+    delay(5);
+  }
+  float raw = rawSum / SOLAR_ADC_SAMPLES;
+  float mv = mvSum / SOLAR_ADC_SAMPLES;
+  return {raw, mv, raw >= 1 && raw < 4090 && mv >= 150 && mv < 3100};
+}
+
 // ===== Temperature sensors =====
 Adafruit_BMP280 bmp280;
 Adafruit_BMP085 bmp180;
@@ -58,6 +79,8 @@ void motorStop() {
 void setup() {
   Serial.begin(115200);
   delay(500);
+  analogReadResolution(12);
+  analogSetPinAttenuation(SOLAR_PIN, ADC_11db);
 
   pinMode(BIN1, OUTPUT);
   pinMode(BIN2, OUTPUT);
@@ -113,6 +136,12 @@ void syncCloud() {
   else report["input_temp"] = nullptr;
   if (isfinite(output)) report["output_temp"] = output;
   else report["output_temp"] = nullptr;
+  SolarReading solar = readSolar();
+  report["solar_raw"] = solar.raw;
+  report["solar_voltage_mv"] = solar.mv;
+  report["solar_measurement_valid"] = solar.valid;
+  Serial.printf("Solar RAW: %.1f | Voltage: %.2f mV | Valid: %s\n",
+                solar.raw, solar.mv, solar.valid ? "yes" : "no");
   report["running"] = motorRunning;
   report["speed"] = motorSpeed;
   if (lastAppliedCommand.length()) report["ack"] = lastAppliedCommand;

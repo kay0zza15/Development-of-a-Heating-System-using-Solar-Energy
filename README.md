@@ -55,3 +55,12 @@ node -p "require('node:crypto').randomBytes(32).toString('hex')"
 4. Serial Monitor-оо 115200 baud дээр нээнэ. Веб дээр сүүлийн хэмжилт, сэнсний төлөв гарсны дараа хурд сонгож, асаах болон зогсоох командыг шалгана.
 
 Веб сервер Vercel дээр ажиллана. ESP32 нь холбоог өөрөө эхлүүлдэг тул router дээр port forwarding хийх шаардлагагүй. ESP32-ийн баталгаажуулалт ирэхэд веб команд хэрэгжсэн гэж харуулна. Холболт тасарвал сэнс хамгийн сүүлд тохируулсан төлөвөө хадгална.
+
+
+## Solar measurement experiment (uncalibrated)
+
+1. Run `global-web/solar-migration.sql` in Neon SQL Editor **before** deploying this branch or uploading the new ESP32 firmware. It only creates a new table, not deleting existing readings.
+2. Deploy the web changes, then upload the updated firmware (GPIO34, 4.7 ohm shunt, 12-bit, 11 dB). Keep existing secrets.h.
+3. The firmware adds solar telemetry to its existing 10-second cloud POST. The database records the server receipt time, one sample per 10-second slot; disconnected periods are missing (no offline buffering yet).
+4. The solar section is independent of the existing temperature history (12:30–17:00). It shows 10:00–16:00 local time, 36 ten-minute bins, valid sample counts, and CSV export. Ideal full coverage is 2160 samples. Invalid or out-of-range readings are retained but excluded from means; empty bins are null.
+5. No W/m² or efficiency is reported before calibration. For model comparison, aggregate six complete 10-minute bins weighted by valid sample counts and compare with the same hourly interval of GTI (Open-Meteo 45° tilt, south azimuth 0°, Asia/Ulaanbaatar). This is model-based estimation, not reference-instrument calibration. Do not interpret invalid samples as zero. Calibration fitting and reference API integration are not yet implemented.
