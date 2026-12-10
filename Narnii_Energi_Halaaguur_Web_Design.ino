@@ -157,7 +157,9 @@ void syncCloud() {
     JsonDocument command;
     if (!deserializeJson(command, http.getString())) {
       if (command["solar_saved"].is<bool>() && !command["solar_saved"].as<bool>()) {
-        Serial.println("Solar sample NOT saved: check database migration.");
+        Serial.println("Solar sample NOT saved: automatic migration may be pending.");
+      } else if (command["solar_saved"].is<bool>() && command["solar_saved"].as<bool>()) {
+        Serial.println("Solar sample SAVED");
       }
       const char* id = command["id"] | "";
       String action = command["action"] | "";

@@ -21,6 +21,39 @@ function requiredState([row]) {
 const validTemperature = value => value === null ||
   (Number.isFinite(value) && value >= -100 && value <= 200);
 
+// Bootstrap only from a successfully authenticated device POST.
+// Fixed, additive migration; public GET requests never modify the schema.
+let solarStorageReady = false;
+let nextSolarStorageCheck = 0;
+async function ensureSolarStorage() {
+  if (solarStorageReady || Date.now() < nextSolarStorageCheck) return;
+  nextSolarStorageCheck = Date.now() + 60000;
+  try {
+    const migration = neon(process.env.DATABASE_URL, {
+      fetchOptions: { signal: AbortSignal.timeout(1800) }
+    });
+    const [row] = await migration`SELECT to_regclass('public.heater_solar') IS NOT NULL AS present`;
+    if (!row?.present) {
+      await migration.transaction([
+        migration`
+          CREATE TABLE IF NOT EXISTS public.heater_solar (
+            recorded_at timestamptz PRIMARY KEY,
+            raw double precision NOT NULL CHECK (raw BETWEEN 0 AND 4095),
+            voltage_mv double precision NOT NULL CHECK (voltage_mv BETWEEN 0 AND 5000),
+            measurement_valid boolean NOT NULL
+          )
+        `,
+        migration`ALTER TABLE public.heater_solar ENABLE ROW LEVEL SECURITY`,
+        migration`REVOKE ALL ON public.heater_solar FROM public`
+      ]);
+    }
+    solarStorageReady = true;
+  } catch {
+    // A missing CREATE privilege or transient error must not stop heater controls.
+    console.error('Automatic solar storage initialization failed; see solar-migration.sql');
+  }
+}
+
 export default {
   async fetch(request) {
     const method = request.method;
@@ -114,6 +147,10 @@ export default {
           WHERE id = 1
           RETURNING ack, command
         `);
+        const command = row.command;
+        const pendingCommand = command && command.id !== row.ack && command.expires_at > Date.now();
+        // Do not delay a pending motor command with schema initialization.
+        if (!pendingCommand) await ensureSolarStorage();
         let solarSaved = null;
         if (hasSolar) {
           try {
@@ -124,12 +161,13 @@ export default {
               ON CONFLICT (recorded_at) DO NOTHING
             `;
             solarSaved = true;
-          } catch {
+            solarStorageReady = true;
+          } catch (error) {
+            if (error?.code === '42P01') solarStorageReady = false;
             solarSaved = false;
             console.error('Solar sample storage failed');
           }
         }
-        const command = row.command;
         return reply(command && command.id !== row.ack && command.expires_at > Date.now()
           ? { id: command.id, action: command.action, speed: command.speed, solar_saved: solarSaved }
           : { solar_saved: solarSaved });
