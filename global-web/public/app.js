@@ -40,6 +40,7 @@ function render() {
   byId('motor-speed-fill').style.width = (percent ?? 0) + '%';
   byId('input-temp').textContent = temperature(latest?.input_temp);
   byId('output-temp').textContent = temperature(latest?.output_temp);
+  byId('room-temp').textContent = temperature(latest?.room_temp);
   byId('difference').textContent = temperature(
     Number.isFinite(latest?.input_temp) && Number.isFinite(latest?.output_temp)
       ? latest.output_temp - latest.input_temp : NaN
@@ -68,7 +69,7 @@ function drawChart() {
   canvas.height = height * scale;
   const ctx = canvas.getContext('2d');
   ctx.scale(scale, scale);
-  const values = history.flatMap(row => [row.input_temp, row.output_temp]).filter(Number.isFinite);
+  const values = history.flatMap(row => [row.input_temp, row.output_temp, row.room_temp]).filter(Number.isFinite);
   if (!history.length) return;
 
   const low = values.length ? Math.floor(Math.min(...values) - 1) : 0;
@@ -110,7 +111,7 @@ function drawChart() {
   ctx.textAlign = 'right';
   ctx.fillText(timeLabel(end), right, height - 6);
   ctx.lineWidth = 2;
-  for (const [key, color] of [['input_temp', '#43d9e8'], ['output_temp', '#ffb547']]) {
+  for (const [key, color] of [['input_temp', '#43d9e8'], ['output_temp', '#ffb547'], ['room_temp', '#e88cc8']]) {
     ctx.strokeStyle = color;
     ctx.fillStyle = color;
     let lastTime = 0;
@@ -218,6 +219,7 @@ async function refreshTable() {
         Number.isFinite(row.input_temp) && Number.isFinite(row.output_temp)
           ? row.output_temp - row.input_temp : NaN
       );
+      tr.insertCell().textContent = temperature(row.room_temp);
       const outdoor = tr.insertCell();
       outdoor.dataset.weatherTime = Date.parse(row.recorded_at);
       if (Number.isFinite(row.outdoor_temp)) {
@@ -255,7 +257,7 @@ async function refreshHistory() {
     history = rows;
     drawChart();
     byId('chart-status').textContent = history.some(row =>
-      Number.isFinite(row.input_temp) || Number.isFinite(row.output_temp))
+      Number.isFinite(row.input_temp) || Number.isFinite(row.output_temp) || Number.isFinite(row.room_temp))
       ? '' : 'Графикт харуулах хэмжилт хүлээж байна.';
   } catch {
     if (request !== graphRequest) return;

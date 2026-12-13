@@ -54,6 +54,54 @@ async function ensureSolarStorage() {
   }
 }
 
+
+let roomStorageReady = false;
+let nextRoomStorageCheck = 0;
+async function ensureRoomStorage() {
+  if (roomStorageReady || Date.now() < nextRoomStorageCheck) return roomStorageReady;
+  nextRoomStorageCheck = Date.now() + 60000;
+  try {
+    const migration = neon(process.env.DATABASE_URL, {
+      fetchOptions: { signal: AbortSignal.timeout(1800) }
+    });
+    const [row] = await migration`SELECT count(*)::int = 2 AS present
+      FROM information_schema.columns WHERE table_schema = 'public'
+      AND table_name IN ('heater_state', 'heater_history') AND column_name = 'room_temp'`;
+    if (!row?.present) {
+      await migration.transaction([
+        migration`ALTER TABLE public.heater_state ADD COLUMN IF NOT EXISTS room_temp double precision`,
+        migration`ALTER TABLE public.heater_history ADD COLUMN IF NOT EXISTS room_temp double precision`,
+        migration`create or replace function public.record_heater_history()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+begin
+  insert into public.heater_history (recorded_at, input_temp, output_temp, room_temp)
+  values (
+    date_bin(interval '30 seconds', new.updated_at, timestamptz '2000-01-01 00:00:00+00'),
+    new.input_temp,
+    new.output_temp,
+    new.room_temp
+  )
+  on conflict (recorded_at) do nothing;
+
+  delete from public.heater_history
+  where recorded_at < new.updated_at - interval '90 days';
+
+  return new;
+end;
+$;`
+      ]);
+    }
+    roomStorageReady = true;
+  } catch {
+    console.error('Room storage initialization failed; see room-migration.sql');
+  }
+  return roomStorageReady;
+}
+
 export default {
   async fetch(request) {
     const method = request.method;
@@ -79,11 +127,11 @@ export default {
         if (history === 'days') {
           return reply(await sql`
             SELECT DISTINCT (recorded_at AT TIME ZONE 'Asia/Ulaanbaatar')::date::text AS day
-            FROM public.heater_history
+            FROM public.heater_history AS h
             WHERE recorded_at >= now() - interval '90 days'
               AND (recorded_at AT TIME ZONE 'Asia/Ulaanbaatar')::time >= time '12:30'
               AND (recorded_at AT TIME ZONE 'Asia/Ulaanbaatar')::time < time '17:00'
-              AND (input_temp IS NOT NULL OR output_temp IS NOT NULL)
+              AND (input_temp IS NOT NULL OR output_temp IS NOT NULL OR (to_jsonb(h)->>'room_temp') IS NOT NULL)
             ORDER BY day DESC
           `);
         }
@@ -101,13 +149,14 @@ export default {
                      ${step}::interval AS step
             ), averages AS (
               SELECT date_bin(step, recorded_at, start_at) AS bucket,
-                     avg(input_temp) AS input_temp, avg(output_temp) AS output_temp
-              FROM public.heater_history, bounds
+                     avg(input_temp) AS input_temp, avg(output_temp) AS output_temp,
+                     avg((to_jsonb(h)->>'room_temp')::double precision) AS room_temp
+              FROM public.heater_history AS h, bounds
               WHERE recorded_at >= start_at AND recorded_at < start_at + interval '4 hours 30 minutes'
                 AND recorded_at <= now()
               GROUP BY 1
             )
-            SELECT bucket AS recorded_at, input_temp, output_temp, weather.observed_at, weather.temperature AS outdoor_temp
+            SELECT bucket AS recorded_at, input_temp, output_temp, room_temp, weather.observed_at, weather.temperature AS outdoor_temp
             FROM bounds
             CROSS JOIN LATERAL generate_series(start_at, start_at + interval '4 hours 30 minutes' - step, step) AS slots(bucket)
             LEFT JOIN averages USING (bucket)
@@ -121,13 +170,13 @@ export default {
           `);
         }
         return reply(requiredState(await sql`
-          SELECT id, input_temp, output_temp, running, speed, updated_at, ack, command
-          FROM public.heater_state WHERE id = 1
+          SELECT id, input_temp, output_temp, (to_jsonb(s)->>'room_temp')::double precision AS room_temp, running, speed, updated_at, ack, command
+          FROM public.heater_state AS s WHERE id = 1
         `));
       }
       if (device) {
-        const { input_temp, output_temp, running, speed, ack } = body;
-        if (!validTemperature(input_temp) || !validTemperature(output_temp) ||
+        const { input_temp, output_temp, room_temp = null, running, speed, ack } = body;
+        if (!validTemperature(input_temp) || !validTemperature(output_temp) || !validTemperature(room_temp) ||
             typeof running !== 'boolean' || !Number.isInteger(speed) || speed < 0 || speed > 255 ||
             !(ack === null || (typeof ack === 'string' &&
               /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(ack)))) {
@@ -139,7 +188,15 @@ export default {
             !Number.isFinite(mv) || mv < 0 || mv > 5000 || typeof valid !== 'boolean')) {
           return reply({ error: 'Invalid solar telemetry' }, 400);
         }
-        const row = requiredState(await sql`
+        const roomReady = await ensureRoomStorage();
+        const row = requiredState(roomReady ? await sql`
+          UPDATE public.heater_state
+          SET input_temp = ${input_temp}, output_temp = ${output_temp}, room_temp = ${room_temp},
+              running = ${running}, speed = ${speed},
+              ack = COALESCE(${ack}::uuid, ack), updated_at = now()
+          WHERE id = 1
+          RETURNING ack, command
+        ` : await sql`
           UPDATE public.heater_state
           SET input_temp = ${input_temp}, output_temp = ${output_temp},
               running = ${running}, speed = ${speed},

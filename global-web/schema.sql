@@ -31,18 +31,22 @@ create table if not exists public.heater_weather (
 alter table public.heater_weather enable row level security;
 revoke all on public.heater_weather from public;
 
+ALTER TABLE public.heater_state ADD COLUMN IF NOT EXISTS room_temp double precision;
+ALTER TABLE public.heater_history ADD COLUMN IF NOT EXISTS room_temp double precision;
+
 create or replace function public.record_heater_history()
 returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $$
+as $
 begin
-  insert into public.heater_history (recorded_at, input_temp, output_temp)
+  insert into public.heater_history (recorded_at, input_temp, output_temp, room_temp)
   values (
     date_bin(interval '30 seconds', new.updated_at, timestamptz '2000-01-01 00:00:00+00'),
     new.input_temp,
-    new.output_temp
+    new.output_temp,
+    new.room_temp
   )
   on conflict (recorded_at) do nothing;
 
@@ -51,7 +55,7 @@ begin
 
   return new;
 end;
-$$;
+$;
 
 revoke execute on function public.record_heater_history() from public;
 

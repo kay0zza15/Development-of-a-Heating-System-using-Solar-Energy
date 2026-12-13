@@ -131,3 +131,9 @@ button:disabled{opacity:.46;cursor:not-allowed}
 @media(max-width:760px){.wrap{padding:18px 14px}#dashboard{grid-template-columns:1fr;gap:24px}.section{grid-column:1/-1}.hero-meta{display:none}.topbar{margin-bottom:23px}.hero-body{padding-bottom:18px}.nav{gap:2px}.nav a{padding:7px 8px;font-size:.76rem}.section-caption{display:none}.card{padding:15px}.cards{gap:9px}.metric{min-height:135px}.value{font-size:clamp(1.6rem,5vw,2.3rem)}.metric-head{gap:4px}.label{font-size:.78rem}.metric-symbol{width:23px;height:23px}.unit{font-size:.76rem}.device-pill{padding:7px 9px;font-size:.72rem}.brand-icon{width:37px;height:37px}.brand{font-size:.72rem}.brand-sub{font-size:.67rem}.identity{gap:7px}.topbar{gap:8px}.toolbar-actions{width:100%;justify-content:space-between}.chart-footer{align-items:flex-start}.chart-button{font-size:.78rem}#chart,#solar-chart{height:230px}#history-dialog{padding:15px}}
 @media(max-width:360px){.cards{grid-template-columns:1fr}.device-pill{max-width:145px}.toolbar-actions{gap:8px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+
+/* Room temperature */
+.room{--accent:#e88cc8}
+.chart-legend{flex-wrap:wrap}
+.chart-legend .room-legend i{background:#e88cc8}
+@media(min-width:1001px){.temperature-cards{grid-template-columns:repeat(5,minmax(0,1fr))}}
