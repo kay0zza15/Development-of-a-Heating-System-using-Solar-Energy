@@ -137,3 +137,6 @@ button:disabled{opacity:.46;cursor:not-allowed}
 .chart-legend{flex-wrap:wrap}
 .chart-legend .room-legend i{background:#e88cc8}
 @media(min-width:1001px){.temperature-cards{grid-template-columns:repeat(5,minmax(0,1fr))}}
+
+.pressure-readout{display:flex;flex-wrap:wrap;align-items:baseline;gap:5px;border-top:1px solid var(--line);padding-top:8px;margin:8px 0;color:var(--muted);font-size:.72rem}
+.pressure-readout strong{font-size:1.05rem;color:var(--text);font-variant-numeric:tabular-nums}

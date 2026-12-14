@@ -41,6 +41,7 @@ function render() {
   byId('input-temp').textContent = temperature(latest?.input_temp);
   byId('output-temp').textContent = temperature(latest?.output_temp);
   byId('room-temp').textContent = temperature(latest?.room_temp);
+  for (const key of ['input', 'output', 'room']) byId(key + '-pressure').textContent = online ? temperature(latest?.[key + '_pressure_hpa']) : '—';
   byId('difference').textContent = temperature(
     Number.isFinite(latest?.input_temp) && Number.isFinite(latest?.output_temp)
       ? latest.output_temp - latest.input_temp : NaN
@@ -229,6 +230,7 @@ async function refreshTable() {
       tr.insertCell().textContent = Number.isFinite(sun?.voltage_mv) ? sun.voltage_mv.toFixed(2) : '—';
       tr.insertCell().textContent = Number.isFinite(sun?.current_ma) ? sun.current_ma.toFixed(2) : '—';
       tr.insertCell().textContent = sun?.samples ? sun.valid_samples + '/' + sun.samples : '—';
+      for (const key of ['input', 'output', 'room']) tr.insertCell().textContent = temperature(row[key + '_pressure_hpa']);
       fragment.append(tr);
     }
     byId('history-rows').replaceChildren(fragment);

@@ -104,6 +104,58 @@ $room_history$;`
   return roomStorageReady;
 }
 
+
+let pressureStorageReady = false;
+let nextPressureStorageCheck = 0;
+async function ensurePressureStorage() {
+  if (pressureStorageReady || Date.now() < nextPressureStorageCheck) return pressureStorageReady;
+  nextPressureStorageCheck = Date.now() + 60000;
+  try {
+    const migration = neon(process.env.DATABASE_URL, {
+      fetchOptions: { signal: AbortSignal.timeout(1800) }
+    });
+    const [row] = await migration`SELECT
+      (SELECT count(*) = 2 FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name IN ('heater_state', 'heater_history')
+         AND column_name = 'pressure_hpa')
+      AND COALESCE(strpos(pg_get_functiondef(to_regprocedure('public.record_heater_history()')), 'new.pressure_hpa') > 0, false) AS present`;
+    if (!row?.present) {
+      await migration.transaction([
+        migration`ALTER TABLE public.heater_state ADD COLUMN IF NOT EXISTS pressure_hpa jsonb`,
+        migration`ALTER TABLE public.heater_history ADD COLUMN IF NOT EXISTS pressure_hpa jsonb`,
+        migration`create or replace function public.record_heater_history()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $room_history$
+begin
+  insert into public.heater_history (recorded_at, input_temp, output_temp, room_temp, pressure_hpa)
+  values (
+    date_bin(interval '30 seconds', new.updated_at, timestamptz '2000-01-01 00:00:00+00'),
+    new.input_temp,
+    new.output_temp,
+    new.room_temp,
+    new.pressure_hpa
+  )
+  on conflict (recorded_at) do nothing;
+
+  delete from public.heater_history
+  where recorded_at < new.updated_at - interval '90 days';
+
+  return new;
+end;
+$room_history$;`
+      ]);
+    }
+    pressureStorageReady = true;
+  } catch {
+    console.error('Pressure storage initialization failed; see pressure-migration.sql');
+  }
+  return pressureStorageReady;
+}
+const validPressure = value => value === null || (Number.isFinite(value) && value >= 300 && value <= 1100);
+
 export default {
   async fetch(request) {
     const method = request.method;
@@ -152,13 +204,17 @@ export default {
             ), averages AS (
               SELECT date_bin(step, recorded_at, start_at) AS bucket,
                      avg(input_temp) AS input_temp, avg(output_temp) AS output_temp,
-                     avg((to_jsonb(h)->>'room_temp')::double precision) AS room_temp
+                     avg((to_jsonb(h)->>'room_temp')::double precision) AS room_temp,
+                     avg((to_jsonb(h)->'pressure_hpa'->>'input')::double precision) AS input_pressure_hpa,
+                     avg((to_jsonb(h)->'pressure_hpa'->>'output')::double precision) AS output_pressure_hpa,
+                     avg((to_jsonb(h)->'pressure_hpa'->>'room')::double precision) AS room_pressure_hpa
               FROM public.heater_history AS h, bounds
               WHERE recorded_at >= start_at AND recorded_at < start_at + interval '4 hours 30 minutes'
                 AND recorded_at <= now()
               GROUP BY 1
             )
-            SELECT bucket AS recorded_at, input_temp, output_temp, room_temp, weather.observed_at, weather.temperature AS outdoor_temp
+            SELECT bucket AS recorded_at, input_temp, output_temp, room_temp,
+                   input_pressure_hpa, output_pressure_hpa, room_pressure_hpa, weather.observed_at, weather.temperature AS outdoor_temp
             FROM bounds
             CROSS JOIN LATERAL generate_series(start_at, start_at + interval '4 hours 30 minutes' - step, step) AS slots(bucket)
             LEFT JOIN averages USING (bucket)
@@ -172,7 +228,11 @@ export default {
           `);
         }
         return reply(requiredState(await sql`
-          SELECT id, input_temp, output_temp, (to_jsonb(s)->>'room_temp')::double precision AS room_temp, running, speed, updated_at, ack, command
+          SELECT id, input_temp, output_temp, (to_jsonb(s)->>'room_temp')::double precision AS room_temp,
+                 (to_jsonb(s)->'pressure_hpa'->>'input')::double precision AS input_pressure_hpa,
+                 (to_jsonb(s)->'pressure_hpa'->>'output')::double precision AS output_pressure_hpa,
+                 (to_jsonb(s)->'pressure_hpa'->>'room')::double precision AS room_pressure_hpa,
+                 running, speed, updated_at, ack, command
           FROM public.heater_state AS s WHERE id = 1
         `));
       }
@@ -184,6 +244,8 @@ export default {
               /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(ack)))) {
           return reply({ error: 'Invalid telemetry' }, 400);
         }
+        const pressures = { input: body.input_pressure_hpa ?? null, output: body.output_pressure_hpa ?? null, room: body.room_pressure_hpa ?? null };
+        if (!Object.values(pressures).every(validPressure)) return reply({ error: 'Invalid pressure telemetry' }, 400);
         const hasSolar = ['solar_raw', 'solar_voltage_mv', 'solar_measurement_valid'].some(key => key in body);
         const { solar_raw: raw, solar_voltage_mv: mv, solar_measurement_valid: valid } = body;
         if (hasSolar && (!Number.isFinite(raw) || raw < 0 || raw > 4095 ||
@@ -191,7 +253,16 @@ export default {
           return reply({ error: 'Invalid solar telemetry' }, 400);
         }
         const roomReady = await ensureRoomStorage();
-        const row = requiredState(roomReady ? await sql`
+        const pressureReady = roomReady && await ensurePressureStorage();
+        const row = requiredState(pressureReady ? await sql`
+          UPDATE public.heater_state
+          SET input_temp = ${input_temp}, output_temp = ${output_temp}, room_temp = ${room_temp},
+              pressure_hpa = ${JSON.stringify(pressures)}::jsonb,
+              running = ${running}, speed = ${speed},
+              ack = COALESCE(${ack}::uuid, ack), updated_at = now()
+          WHERE id = 1
+          RETURNING ack, command
+        ` : roomReady ? await sql`
           UPDATE public.heater_state
           SET input_temp = ${input_temp}, output_temp = ${output_temp}, room_temp = ${room_temp},
               running = ${running}, speed = ${speed},
@@ -228,8 +299,8 @@ export default {
           }
         }
         return reply(command && command.id !== row.ack && command.expires_at > Date.now()
-          ? { id: command.id, action: command.action, speed: command.speed, solar_saved: solarSaved, room_saved: roomReady && room_temp !== null }
-          : { solar_saved: solarSaved, room_saved: roomReady && room_temp !== null });
+          ? { id: command.id, action: command.action, speed: command.speed, solar_saved: solarSaved, room_saved: roomReady && room_temp !== null, pressure_saved: pressureReady && Object.values(pressures).some(v => v !== null) }
+          : { solar_saved: solarSaved, room_saved: roomReady && room_temp !== null, pressure_saved: pressureReady && Object.values(pressures).some(v => v !== null) });
       }
 
       if (!('action' in body)) return reply({ error: 'Device authorization required' }, 401);
