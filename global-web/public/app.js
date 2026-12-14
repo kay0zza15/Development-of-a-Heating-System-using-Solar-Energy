@@ -57,7 +57,7 @@ function render() {
   const mode = latest?.control_mode;
   const automatic = mode === 'auto';
   const supportsAuto = mode === 'auto' || mode === 'manual';
-  const reasons = { waiting_heat: 'Дулаан хангалттай болохыг хүлээж байна', low_heat: 'Ашигтай дулаан багассан — сэнс зогссон', optimizing: 'Хурд бүрийн дулаан дамжуулалтыг харьцуулж байна', heating: 'Тооцоолсон ашигтай хурд сонгогдсон', sensor_fault: 'Мэдрэгч эсвэл PWM-ийн алдаа — AUTO зогссон', manual: 'Гар удирдлага' };
+  const reasons = { waiting_heat: 'Дулаан хангалттай болохыг хүлээж байна', low_heat: 'Ашигтай дулаан багассан — сэнс зогссон', optimizing: 'Хурд бүрийн дулаан дамжуулалтыг харьцуулж байна', heating: 'Гаралт–өрөөний температурын зөрүүгээр хурд тохируулсан', sensor_fault: 'Мэдрэгч эсвэл PWM-ийн алдаа — AUTO зогссон', manual: 'Гар удирдлага' };
   byId('auto-reason').textContent = !online ? 'ESP32-ийн шинэ хэмжилт хүлээж байна' : !supportsAuto ? 'AUTO firmware суулгах шаардлагатай' : (reasons[latest.control_reason] || 'Горимын мэдээлэл хүлээж байна');
   byId('auto-delta').textContent = 'Гаралт − Өрөө: ' + temperature(Number.isFinite(latest?.output_temp) && Number.isFinite(latest?.room_temp) ? latest.output_temp - latest.room_temp : NaN) + ' °C';
   for (const key of ['auto', 'manual']) {
