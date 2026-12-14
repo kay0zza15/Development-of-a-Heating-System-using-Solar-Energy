@@ -57,8 +57,11 @@ function render() {
   const mode = latest?.control_mode;
   const automatic = mode === 'auto';
   const supportsAuto = mode === 'auto' || mode === 'manual';
-  const reasons = { waiting_heat: 'Дулаан хангалттай болохыг хүлээж байна', low_heat: 'Ашигтай дулаан багассан — сэнс зогссон', optimizing: 'Хурд бүрийн дулаан дамжуулалтыг харьцуулж байна', heating: 'Гаралт–өрөөний температурын зөрүүгээр хурд тохируулсан', sensor_fault: 'Мэдрэгч эсвэл PWM-ийн алдаа — AUTO зогссон', manual: 'Гар удирдлага' };
+  const reasons = { waiting_heat: 'Дулаан хангалттай болохыг хүлээж байна', low_heat: 'Ашигтай дулаан багассан — сэнс зогссон', optimizing: 'Хурд бүрийн дулаан дамжуулалтыг харьцуулж байна', heating: 'Гаралт–өрөөний температурын зөрүүгээр хурд тохируулсан', sensor_fault: 'Мэдрэгч эсвэл PWM-ийн алдаа — AUTO зогссон', manual: 'Гар удирдлага', manual_sensor_fault: 'Мэдрэгч эсвэл PWM-ийн алдаа — сэнс зогссон', manual_cold: 'Гаралтын агаар өрөөнөөс дулаан биш — сэнс зогссон' };
   byId('auto-reason').textContent = !online ? 'ESP32-ийн шинэ хэмжилт хүлээж байна' : !supportsAuto ? 'AUTO firmware суулгах шаардлагатай' : (reasons[latest.control_reason] || 'Горимын мэдээлэл хүлээж байна');
+  const fallback = byId('fallback-status');
+  fallback.hidden = !(latest?.fallback_active === true && latest?.control_mode === 'auto');
+  fallback.textContent = online ? 'Холболт 60 секунд тасарсан тул AUTO горимд шилжсэн.' : 'Сүүлд мэдээлсэн төлөв: холболт тасарч AUTO горимд шилжсэн.';
   byId('auto-delta').textContent = 'Гаралт − Өрөө: ' + temperature(Number.isFinite(latest?.output_temp) && Number.isFinite(latest?.room_temp) ? latest.output_temp - latest.room_temp : NaN) + ' °C';
   for (const key of ['auto', 'manual']) {
     const button = byId('mode-' + key);

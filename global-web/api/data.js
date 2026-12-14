@@ -234,6 +234,7 @@ export default {
                  (to_jsonb(s)->'pressure_hpa'->>'room')::double precision AS room_pressure_hpa,
                  to_jsonb(s)->'pressure_hpa'->>'control_mode' AS control_mode,
                  to_jsonb(s)->'pressure_hpa'->>'control_reason' AS control_reason,
+                 COALESCE((to_jsonb(s)->'pressure_hpa'->>'fallback_active')::boolean, false) AS fallback_active,
                  running, speed, updated_at, ack, command
           FROM public.heater_state AS s WHERE id = 1
         `));
@@ -249,8 +250,8 @@ export default {
         const pressures = { input: body.input_pressure_hpa ?? null, output: body.output_pressure_hpa ?? null, room: body.room_pressure_hpa ?? null };
         if (!Object.values(pressures).every(validPressure)) return reply({ error: 'Invalid pressure telemetry' }, 400);
         const mode = ['auto', 'manual'].includes(body.control_mode) ? body.control_mode : null;
-        const reason = ['waiting_heat', 'low_heat', 'optimizing', 'heating', 'sensor_fault', 'manual'].includes(body.control_reason) ? body.control_reason : null;
-        const sensorMetadata = { ...pressures, control_mode: mode, control_reason: reason };
+        const reason = ['waiting_heat', 'low_heat', 'optimizing', 'heating', 'sensor_fault', 'manual', 'manual_sensor_fault', 'manual_cold'].includes(body.control_reason) ? body.control_reason : null;
+        const sensorMetadata = { ...pressures, control_mode: mode, control_reason: reason, fallback_active: mode === 'auto' && body.fallback_active === true };
         const hasSolar = ['solar_raw', 'solar_voltage_mv', 'solar_measurement_valid'].some(key => key in body);
         const { solar_raw: raw, solar_voltage_mv: mv, solar_measurement_valid: valid } = body;
         if (hasSolar && (!Number.isFinite(raw) || raw < 0 || raw > 4095 ||

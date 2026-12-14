@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0c1320">
   <title>Нарны эрчим хүч ашигласан халаагуурын систем</title>
-  <link rel="stylesheet" href="/style.css?v=20261214-0800-1800">
-  <script src="/app.js?v=20261214-0800-1800" defer></script>
+  <link rel="stylesheet" href="/style.css?v=20261214-failsafe">
+  <script src="/app.js?v=20261214-failsafe" defer></script>
   <script src="/solar.js?v=20261214-stepped" defer></script>
 </head>
 <body>
@@ -81,6 +81,7 @@
         <div class="speed-title">Удирдлагын горим</div>
         <div class="mode-row"><button class="speed-btn" id="mode-auto" aria-pressed="false" disabled>AUTO</button><button class="speed-btn" id="mode-manual" aria-pressed="false" disabled>MANUAL</button></div>
         <p class="card-note" id="auto-reason" role="status">Автомат горимын мэдээлэл хүлээж байна.</p>
+        <p class="card-note" id="fallback-status" role="status" hidden></p>
         <p class="card-note" id="auto-delta">Гаралт − Өрөө: — °C</p>
         <div class="speed-title">Гар удирдлагын хурд</div>
         <div class="speed-row">
