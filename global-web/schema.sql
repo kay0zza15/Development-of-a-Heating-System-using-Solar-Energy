@@ -39,7 +39,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $room_history$
 begin
   insert into public.heater_history (recorded_at, input_temp, output_temp, room_temp)
   values (
@@ -55,7 +55,7 @@ begin
 
   return new;
 end;
-$;
+$room_history$;
 
 revoke execute on function public.record_heater_history() from public;
 

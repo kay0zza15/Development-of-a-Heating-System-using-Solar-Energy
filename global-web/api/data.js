@@ -64,9 +64,11 @@ async function ensureRoomStorage() {
     const migration = neon(process.env.DATABASE_URL, {
       fetchOptions: { signal: AbortSignal.timeout(1800) }
     });
-    const [row] = await migration`SELECT count(*)::int = 2 AS present
-      FROM information_schema.columns WHERE table_schema = 'public'
-      AND table_name IN ('heater_state', 'heater_history') AND column_name = 'room_temp'`;
+    const [row] = await migration`SELECT
+      (SELECT count(*) = 2 FROM information_schema.columns
+       WHERE table_schema = 'public'
+       AND table_name IN ('heater_state', 'heater_history') AND column_name = 'room_temp')
+      AND COALESCE(strpos(pg_get_functiondef(to_regprocedure('public.record_heater_history()')), 'new.room_temp') > 0, false) AS present`;
     if (!row?.present) {
       await migration.transaction([
         migration`ALTER TABLE public.heater_state ADD COLUMN IF NOT EXISTS room_temp double precision`,
@@ -76,7 +78,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $room_history$
 begin
   insert into public.heater_history (recorded_at, input_temp, output_temp, room_temp)
   values (
@@ -92,7 +94,7 @@ begin
 
   return new;
 end;
-$;`
+$room_history$;`
       ]);
     }
     roomStorageReady = true;
@@ -226,8 +228,8 @@ export default {
           }
         }
         return reply(command && command.id !== row.ack && command.expires_at > Date.now()
-          ? { id: command.id, action: command.action, speed: command.speed, solar_saved: solarSaved }
-          : { solar_saved: solarSaved });
+          ? { id: command.id, action: command.action, speed: command.speed, solar_saved: solarSaved, room_saved: roomReady && room_temp !== null }
+          : { solar_saved: solarSaved, room_saved: roomReady && room_temp !== null });
       }
 
       if (!('action' in body)) return reply({ error: 'Device authorization required' }, 401);
