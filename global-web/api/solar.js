@@ -6,8 +6,8 @@ export default {
     const params = new URL(request.url).searchParams;
     const day = params.get('date');
     const heaterWindow = params.get('window') === 'heater';
-    const start = heaterWindow ? '12:30' : '10:00';
-    const duration = heaterWindow ? '4 hours 30 minutes' : '6 hours';
+    const start = heaterWindow ? '08:00' : '10:00';
+    const duration = heaterWindow ? '10 hours' : '6 hours';
     if (day !== null && (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(Date.parse(day)) || new Date(day).toISOString().slice(0,10) !== day || day.startsWith('0000'))) return reply({error:'Invalid date'},400);
     try {
       const sql = neon(process.env.DATABASE_URL, {fetchOptions:{signal:AbortSignal.timeout(4000)}});

@@ -5,7 +5,7 @@ const canvas = byId('chart');
 let latest;
 let serverReachable = false;
 const MINUTE_MS = 60_000;
-const HISTORY_WINDOW_MS = 270 * MINUTE_MS;
+const HISTORY_WINDOW_MS = 600 * MINUTE_MS;
 let history = [];
 let sending = false;
 let pending;
@@ -115,7 +115,7 @@ function drawChart() {
   });
   ctx.fillText(timeLabel(start), left, height - 6);
   ctx.textAlign = 'center';
-  const divisions = width < 600 ? 3 : 9;
+  const divisions = width < 600 ? 5 : 10;
   for (let i = 1; i < divisions; i++) {
     const time = start + HISTORY_WINDOW_MS * i / divisions;
     ctx.beginPath();

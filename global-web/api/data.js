@@ -183,8 +183,8 @@ export default {
             SELECT DISTINCT (recorded_at AT TIME ZONE 'Asia/Ulaanbaatar')::date::text AS day
             FROM public.heater_history AS h
             WHERE recorded_at >= now() - interval '90 days'
-              AND (recorded_at AT TIME ZONE 'Asia/Ulaanbaatar')::time >= time '12:30'
-              AND (recorded_at AT TIME ZONE 'Asia/Ulaanbaatar')::time < time '17:00'
+              AND (recorded_at AT TIME ZONE 'Asia/Ulaanbaatar')::time >= time '08:00'
+              AND (recorded_at AT TIME ZONE 'Asia/Ulaanbaatar')::time < time '18:00'
               AND (input_temp IS NOT NULL OR output_temp IS NOT NULL OR (to_jsonb(h)->>'room_temp') IS NOT NULL)
             ORDER BY day DESC
           `);
@@ -198,7 +198,7 @@ export default {
           const step = history === '1' ? '1 minute' : '10 minutes';
           return reply(await sql`
             WITH bounds AS (
-              SELECT (COALESCE(${day}::date, (now() AT TIME ZONE 'Asia/Ulaanbaatar')::date) + time '12:30')
+              SELECT (COALESCE(${day}::date, (now() AT TIME ZONE 'Asia/Ulaanbaatar')::date) + time '08:00')
                        AT TIME ZONE 'Asia/Ulaanbaatar' AS start_at,
                      ${step}::interval AS step
             ), averages AS (
@@ -209,14 +209,14 @@ export default {
                      avg((to_jsonb(h)->'pressure_hpa'->>'output')::double precision) AS output_pressure_hpa,
                      avg((to_jsonb(h)->'pressure_hpa'->>'room')::double precision) AS room_pressure_hpa
               FROM public.heater_history AS h, bounds
-              WHERE recorded_at >= start_at AND recorded_at < start_at + interval '4 hours 30 minutes'
+              WHERE recorded_at >= start_at AND recorded_at < start_at + interval '10 hours'
                 AND recorded_at <= now()
               GROUP BY 1
             )
             SELECT bucket AS recorded_at, input_temp, output_temp, room_temp,
                    input_pressure_hpa, output_pressure_hpa, room_pressure_hpa, weather.observed_at, weather.temperature AS outdoor_temp
             FROM bounds
-            CROSS JOIN LATERAL generate_series(start_at, start_at + interval '4 hours 30 minutes' - step, step) AS slots(bucket)
+            CROSS JOIN LATERAL generate_series(start_at, start_at + interval '10 hours' - step, step) AS slots(bucket)
             LEFT JOIN averages USING (bucket)
             LEFT JOIN LATERAL (
               SELECT observed_at, temperature FROM public.heater_weather
