@@ -140,3 +140,5 @@ button:disabled{opacity:.46;cursor:not-allowed}
 
 .pressure-readout{display:flex;flex-wrap:wrap;align-items:baseline;gap:5px;border-top:1px solid var(--line);padding-top:8px;margin:8px 0;color:var(--muted);font-size:.72rem}
 .pressure-readout strong{font-size:1.05rem;color:var(--text);font-variant-numeric:tabular-nums}
+
+.mode-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.mode-row .selected{opacity:1}.mode-row + .card-note{min-height:2.5em}.mode-row ~ #auto-delta{margin-bottom:10px}

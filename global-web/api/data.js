@@ -232,6 +232,8 @@ export default {
                  (to_jsonb(s)->'pressure_hpa'->>'input')::double precision AS input_pressure_hpa,
                  (to_jsonb(s)->'pressure_hpa'->>'output')::double precision AS output_pressure_hpa,
                  (to_jsonb(s)->'pressure_hpa'->>'room')::double precision AS room_pressure_hpa,
+                 to_jsonb(s)->'pressure_hpa'->>'control_mode' AS control_mode,
+                 to_jsonb(s)->'pressure_hpa'->>'control_reason' AS control_reason,
                  running, speed, updated_at, ack, command
           FROM public.heater_state AS s WHERE id = 1
         `));
@@ -246,6 +248,9 @@ export default {
         }
         const pressures = { input: body.input_pressure_hpa ?? null, output: body.output_pressure_hpa ?? null, room: body.room_pressure_hpa ?? null };
         if (!Object.values(pressures).every(validPressure)) return reply({ error: 'Invalid pressure telemetry' }, 400);
+        const mode = ['auto', 'manual'].includes(body.control_mode) ? body.control_mode : null;
+        const reason = ['waiting_heat', 'low_heat', 'optimizing', 'heating', 'sensor_fault', 'manual'].includes(body.control_reason) ? body.control_reason : null;
+        const sensorMetadata = { ...pressures, control_mode: mode, control_reason: reason };
         const hasSolar = ['solar_raw', 'solar_voltage_mv', 'solar_measurement_valid'].some(key => key in body);
         const { solar_raw: raw, solar_voltage_mv: mv, solar_measurement_valid: valid } = body;
         if (hasSolar && (!Number.isFinite(raw) || raw < 0 || raw > 4095 ||
@@ -257,7 +262,7 @@ export default {
         const row = requiredState(pressureReady ? await sql`
           UPDATE public.heater_state
           SET input_temp = ${input_temp}, output_temp = ${output_temp}, room_temp = ${room_temp},
-              pressure_hpa = ${JSON.stringify(pressures)}::jsonb,
+              pressure_hpa = ${JSON.stringify(sensorMetadata)}::jsonb,
               running = ${running}, speed = ${speed},
               ack = COALESCE(${ack}::uuid, ack), updated_at = now()
           WHERE id = 1
@@ -305,7 +310,7 @@ export default {
 
       if (!('action' in body)) return reply({ error: 'Device authorization required' }, 401);
       const { action, speed } = body;
-      if (!['start', 'stop', 'speed'].includes(action) || ![64, 85, 128, 170, 191, 255].includes(speed)) {
+      if (!['start', 'stop', 'speed', 'auto', 'manual'].includes(action) || ![64, 85, 128, 170, 191, 255].includes(speed)) {
         return reply({ error: 'Invalid command' }, 400);
       }
       const command = { id: randomUUID(), action, speed, expires_at: Date.now() + 20000 };

@@ -1,6 +1,6 @@
 const byId = id => document.getElementById(id);
 const speedButtons = [...document.querySelectorAll('[data-speed]')];
-const buttons = [...speedButtons, byId('start'), byId('stop')];
+const buttons = [...speedButtons, byId('start'), byId('stop'), byId('mode-auto'), byId('mode-manual')];
 const canvas = byId('chart');
 let latest;
 let serverReachable = false;
@@ -53,6 +53,21 @@ function render() {
   byId('dot').classList.toggle('running', online && running);
   for (const button of buttons) {
     button.disabled = !online || sending || (Boolean(pending) && button.id !== 'stop');
+  }
+  const mode = latest?.control_mode;
+  const automatic = mode === 'auto';
+  const supportsAuto = mode === 'auto' || mode === 'manual';
+  const reasons = { waiting_heat: 'Дулаан хангалттай болохыг хүлээж байна', low_heat: 'Ашигтай дулаан багассан — сэнс зогссон', optimizing: 'Хурд бүрийн дулаан дамжуулалтыг харьцуулж байна', heating: 'Тооцоолсон ашигтай хурд сонгогдсон', sensor_fault: 'Мэдрэгч эсвэл PWM-ийн алдаа — AUTO зогссон', manual: 'Гар удирдлага' };
+  byId('auto-reason').textContent = !online ? 'ESP32-ийн шинэ хэмжилт хүлээж байна' : !supportsAuto ? 'AUTO firmware суулгах шаардлагатай' : (reasons[latest.control_reason] || 'Горимын мэдээлэл хүлээж байна');
+  byId('auto-delta').textContent = 'Гаралт − Өрөө: ' + temperature(Number.isFinite(latest?.output_temp) && Number.isFinite(latest?.room_temp) ? latest.output_temp - latest.room_temp : NaN) + ' °C';
+  for (const key of ['auto', 'manual']) {
+    const button = byId('mode-' + key);
+    button.disabled = button.disabled || !supportsAuto || mode === key;
+    button.classList.toggle('selected', mode === key);
+    button.setAttribute('aria-pressed', String(mode === key));
+  }
+  if (automatic) {
+    for (const button of [...speedButtons, byId('start')]) button.disabled = true;
   }
   for (const button of speedButtons) {
     const selected = Number(button.dataset.speed) === selectedSpeed;
@@ -318,6 +333,8 @@ for (const button of speedButtons) {
     else sendCommand('start', speed);
   });
 }
+byId('mode-auto').addEventListener('click', () => sendCommand('auto', 128));
+byId('mode-manual').addEventListener('click', () => sendCommand('manual', 128));
 byId('start').addEventListener('click', () => sendCommand('start', latest.speed || 128));
 byId('stop').addEventListener('click', () => sendCommand('stop', 255));
 new ResizeObserver(drawChart).observe(canvas);

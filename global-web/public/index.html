@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0c1320">
   <title>Нарны эрчим хүч ашигласан халаагуурын систем</title>
-  <link rel="stylesheet" href="/style.css?v=20261214-pressure">
-  <script src="/app.js?v=20261214-pressure" defer></script>
-  <script src="/solar.js?v=20261214-pressure" defer></script>
+  <link rel="stylesheet" href="/style.css?v=20261214-auto">
+  <script src="/app.js?v=20261214-auto" defer></script>
+  <script src="/solar.js?v=20261214-auto" defer></script>
 </head>
 <body>
 <a class="skip-link" href="#dashboard">Үндсэн мэдээлэл рүү</a>
@@ -78,7 +78,11 @@
       <div class="card motor-panel">
         <div class="motor-top"><span class="fan-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="24" cy="24" r="21"/><path d="M24 20C13 11 21 5 27 10c4 3 2 9 0 12M28 24c9-11 15-3 10 3-3 4-9 2-12 0M24 28c11 9 3 15-3 10-4-3-2-9 0-12M20 24c-9 11-15 3-10-3 3-4 9-2 12 0"/><circle cx="24" cy="24" r="4"/></svg></span><div><p class="card-note">TB6612FNG · PWM</p><div class="status"><span class="dot" id="dot"></span><span id="status">Төлөв хүлээж байна</span></div></div></div>
         <div class="speed-readout"><span class="label">Идэвхтэй түвшин</span><div class="value-row"><span id="motor-speed-display" class="value">—</span><span class="unit">%</span></div><div class="speed-track" aria-hidden="true"><div id="motor-speed-fill"></div></div></div>
-        <div class="speed-title">Хурд сонгох</div>
+        <div class="speed-title">Удирдлагын горим</div>
+        <div class="mode-row"><button class="speed-btn" id="mode-auto" aria-pressed="false" disabled>AUTO</button><button class="speed-btn" id="mode-manual" aria-pressed="false" disabled>MANUAL</button></div>
+        <p class="card-note" id="auto-reason" role="status">Автомат горимын мэдээлэл хүлээж байна.</p>
+        <p class="card-note" id="auto-delta">Гаралт − Өрөө: — °C</p>
+        <div class="speed-title">Гар удирдлагын хурд</div>
         <div class="speed-row">
           <button class="speed-btn" data-speed="0" aria-pressed="false" disabled>0%</button>
           <button class="speed-btn" data-speed="64" aria-pressed="false" disabled>25%</button>
