@@ -23,6 +23,40 @@ async function api(query = '', body) {
 
 const temperature = value => Number.isFinite(value) ? value.toFixed(1) : '—';
 
+function renderHealth(d, online, updated) {
+  const box = byId('health-values');
+  if (!box) return;
+  box.replaceChildren();
+  byId('health-age').textContent = online ? 'Онлайн' : updated ?
+    'Сүүлд · ' + new Date(updated).toLocaleString('mn-MN',{timeZone:'Asia/Ulaanbaatar'}) : 'Офлайн';
+  if (!Number.isInteger(d?.uptime)) {
+    box.textContent = 'v4 хувилбарын эхний тайланг хүлээж байна.';
+    return;
+  }
+  const reasons = ['Тодорхойгүй','Тэжээл залгасан','Гаднын дохио','Программаар дахин асаасан','Программын алдаа',
+    'Тасалдлын watchdog','Даалгаврын watchdog','Watchdog','Унтлагын горимоос гарсан','Хүчдэл буурсан',
+    'SDIO','USB','JTAG','eFuse','Тэжээлийн доголдол','CPU гацсан'];
+  const t = d.uptime;
+  const uptime = Math.floor(t/86400)+' өдөр '+Math.floor(t%86400/3600)+' цаг '+Math.floor(t%3600/60)+' мин '+t%60+' с';
+  const rows = [
+    ['Ажилласан хугацаа', uptime],
+    ['Асаж эхэлсэн шалтгаан', reasons[d.reset] || 'Код '+d.reset],
+    ['Wi-Fi дохио', d.rssi < 0 ? d.rssi+' dBm' : '—'],
+    ['Гацалтын хамгаалалт',d.watchdog ? 'Идэвхтэй · 45 с' : 'Идэвхгүй'],
+    ['Сүлжээг дахин эхлүүлсэн',d.netRestarts+' удаа'],
+    ['I²C шугам сэргэв / оролдлого', 'Оролт, гаралт '+d.airClear+'/'+d.airTries+' · Өрөө '+d.roomClear+'/'+d.roomTries]
+  ];
+  for (const [label,value] of rows) {
+    const panel=document.createElement('div'),title=document.createElement('div'),v=document.createElement('strong');
+    title.className='card-note';
+    title.textContent=label;
+    v.textContent=value;
+    v.style.fontSize='.9rem';
+    panel.append(title,v);
+    box.append(panel);
+  }
+}
+
 function renderI2C(d, online, readings) {
   const box = byId('i2c-rows');
   if (!box) return;
@@ -55,7 +89,7 @@ function renderI2C(d, online, readings) {
     title.textContent = name+' · '+model+' · '+(address ? hex(address) : '0x77 / 0x76');
     status.style.cssText = 'margin:6px 0;color:var('+(ok?'--green':'--orange')+')';
     status.textContent = !address ? '0x77 '+errors[d.room77]+' · 0x76 '+errors[d.room76] :
-      id < 0 ? errors[id] : id !== expected ? 'ID '+hex(id)+' · '+hex(expected)+' байх ёстой' :
+      id === -2 && d.fw >= 4 ? 'Шугам завгүй эсвэл хугацаа хэтэрсэн' : id < 0 ? errors[id] : id !== expected ? 'ID '+hex(id)+' · '+hex(expected)+' байх ёстой' :
       'ID '+hex(id)+' · '+(!temp ? 'Хэм ирээгүй' : !pressure ? 'Даралт ирээгүй' : 'Хэвийн');
     pins.style.color = 'var(--muted)';
     pins.textContent = key === 'room' ? 'SDA '+line(32,2)+' · SCL '+line(27,3) : 'SDA '+line(21,0)+' · SCL '+line(22,1);
@@ -70,6 +104,7 @@ function render() {
   const age = latest?.updated_at ? Date.now() - Date.parse(latest.updated_at) : Infinity;
   const online = serverReachable && age < 20000;
   const disconnected = serverReachable && latest?.updated_at && !online;
+  renderHealth(latest?.i2c, online, latest?.updated_at);
   renderI2C(latest?.i2c, online, latest);
   const connection = byId('device-connection');
   connection.dataset.state = online ? 'online' : (!serverReachable || disconnected) ? 'offline' : 'waiting';

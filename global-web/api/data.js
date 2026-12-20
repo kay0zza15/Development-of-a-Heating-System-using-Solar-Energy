@@ -259,6 +259,14 @@ export default {
               Number.isInteger(pins) && pins >= 0 && pins <= 15 &&
               [in77,out76,room77,room76].every(n => Number.isInteger(n) && n >= -4 && n <= 255)) {
             i2c = {fw,in77,out76,room77,room76,roomAddr,pins};
+            if (fw >= 4) {
+              const {uptime,reset,rssi,watchdog,netRestarts,airTries,roomTries,airClear,roomClear} = body.i2c;
+              if ([uptime,reset,netRestarts,airTries,roomTries,airClear,roomClear].every(n =>
+                  Number.isInteger(n) && n >= 0 && n <= 4294967295) &&
+                  Number.isInteger(rssi) && rssi >= -128 && rssi <= 127 && typeof watchdog === 'boolean') {
+                Object.assign(i2c,{uptime,reset,rssi,watchdog,netRestarts,airTries,roomTries,airClear,roomClear});
+              }
+            }
           }
         }
         const sensorMetadata = { ...pressures, i2c, control_mode: mode, control_reason: reason, fallback_active: mode === 'auto' && body.fallback_active === true };

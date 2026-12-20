@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0c1320">
   <title>Нарны эрчим хүч ашигласан халаагуурын систем</title>
   <link rel="stylesheet" href="/style.css?v=20261214-failsafe">
-  <script src="/app.js?v=20261220-i2c" defer></script>
+  <script src="/app.js?v=20261220-health4" defer></script>
   <script src="/solar.js?v=20261214-stepped" defer></script>
 </head>
 <body>
@@ -65,6 +65,10 @@
         <div class="metric-head"><b>I²C мэдрэгчийн оношилгоо</b><span class="card-note" id="i2c-fw"></span></div>
         <p id="i2c-summary" role="status" style="margin:8px 0;font-size:.9rem">Самбарын мэдээлэл хүлээж байна</p>
         <div id="i2c-rows" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:10px"></div>
+      </div>
+      <div class="card" id="health" style="margin-top:12px">
+        <div class="metric-head"><b>ESP32 · Холболт ба ажиллагаа</b><span id="health-age" class="card-note"></span></div>
+        <div id="health-values" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px;margin-top:12px"></div>
       </div>
       <p id="wifi-status" class="offline" role="status" hidden></p>
     </section>
