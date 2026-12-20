@@ -23,10 +23,54 @@ async function api(query = '', body) {
 
 const temperature = value => Number.isFinite(value) ? value.toFixed(1) : '—';
 
+function renderI2C(d, online, readings) {
+  const box = byId('i2c-rows');
+  if (!box) return;
+  const summary = byId('i2c-summary');
+  byId('i2c-fw').textContent = d ? 'ESP32 · v' + d.fw : '';
+  box.replaceChildren();
+  if (!online || !d) {
+    summary.textContent = online ? 'Оношилгоонд v3 буюу түүнээс шинэ код хэрэгтэй.' : 'Шинэ хэмжилт хүлээж байна.';
+    return;
+  }
+  const hex = n => '0x' + n.toString(16).padStart(2,'0').toUpperCase();
+  const errors = {'-1':'Хариу алга', '-2':'Хугацаа хэтэрсэн', '-3':'Шугамын алдаа', '-4':'Чипийн ID уншигдсангүй'};
+  const line = (pin, bit) => pin + ' ' + (d.pins & (1 << bit) ? 'HIGH' : 'LOW');
+  const roomAddr = d.roomAddr || (d.room77 >= 0 ? 119 : d.room76 >= 0 ? 118 : 0);
+  const roomId = roomAddr === 119 ? d.room77 : d.room76;
+  const list = [
+    ['Оролт','BMP180',119,d.in77,85,'input'],
+    ['Гаралт','BMP280',118,d.out76,88,'output'],
+    ['Өрөө','BMP280',roomAddr,roomId,88,'room']
+  ];
+  let good = 0;
+  for (const [name,model,address,id,expected,key] of list) {
+    const temp = Number.isFinite(readings[key + '_temp']);
+    const pressure = Number.isFinite(readings[key + '_pressure_hpa']);
+    const ok = id === expected && temp && pressure;
+    if (ok) good++;
+    const panel = document.createElement('div');
+    panel.style.cssText = 'background:var(--panel2);padding:12px;border-radius:10px;font-size:.84rem';
+    const title = document.createElement('b'), status = document.createElement('p'), pins = document.createElement('small');
+    title.textContent = name+' · '+model+' · '+(address ? hex(address) : '0x77 / 0x76');
+    status.style.cssText = 'margin:6px 0;color:var('+(ok?'--green':'--orange')+')';
+    status.textContent = !address ? '0x77 '+errors[d.room77]+' · 0x76 '+errors[d.room76] :
+      id < 0 ? errors[id] : id !== expected ? 'ID '+hex(id)+' · '+hex(expected)+' байх ёстой' :
+      'ID '+hex(id)+' · '+(!temp ? 'Хэм ирээгүй' : !pressure ? 'Даралт ирээгүй' : 'Хэвийн');
+    pins.style.color = 'var(--muted)';
+    pins.textContent = key === 'room' ? 'SDA '+line(32,2)+' · SCL '+line(27,3) : 'SDA '+line(21,0)+' · SCL '+line(22,1);
+    panel.append(title,status,pins);
+    box.append(panel);
+  }
+  summary.textContent = good + '/3 хэвийн' + (d.in77 < 0 && d.out76 < 0 ?
+    ' · Оролт, гаралт хоёулаа уншигдсангүй. Нийтлэг тэжээл, GND болон GPIO 21/22-ыг шалгана уу.' : '');
+}
+
 function render() {
   const age = latest?.updated_at ? Date.now() - Date.parse(latest.updated_at) : Infinity;
   const online = serverReachable && age < 20000;
   const disconnected = serverReachable && latest?.updated_at && !online;
+  renderI2C(latest?.i2c, online, latest);
   const connection = byId('device-connection');
   connection.dataset.state = online ? 'online' : (!serverReachable || disconnected) ? 'offline' : 'waiting';
   byId('device-connection-label').textContent = online ? 'ESP32 онлайн' : !serverReachable ? 'Сервер офлайн' : disconnected ? 'ESP32 офлайн' : 'Хэмжилт хүлээж байна';
