@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="mn"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SolarHeater · Шинэчлэлт</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#091624;color:#eff6fc;font:16px/1.55 system-ui,sans-serif}main{max-width:700px;margin:5% auto;padding:20px}
+a,output{color:#74ead5}h1{font-size:clamp(24px,5vw,34px);line-height:1.25}section{padding:20px;margin:18px 0;border:1px solid #334558;border-radius:18px;background:#112336}
+p,small{color:#bed0df}button,input{font:inherit;max-width:100%;padding:10px 0}button{background:#8deeda;color:#0b2327;font-weight:650;border:0;padding:12px 18px;border-radius:12px;cursor:pointer}button:disabled{opacity:.5;cursor:default}output{display:block;margin-top:12px}strong{font-size:22px}
+</style>
+<main><a href="/">← Хяналтын самбар</a>
+<h1>ESP32 программ шинэчлэх</h1>
+<section><strong id="version">Төлөв шалгаж байна…</strong><p id="status"></p><small id="time"></small></section>
+<section><b>Гарын үсэгтэй шинэчлэлт</b>
+<p>Самбараас гар горим сонгож, сэнсийг зогсооно. ESP32 минут тутам шинэ хувилбар шалгана. Суулгаж байх үед тэжээлийг бүү салгаарай.</p>
+<form><label>SolarHeater-ийн .ota файл<br><input type="file" accept=".ota" required></label><br>
+<button disabled>Шинэчлэлт илгээх</button></form>
+<output role="status"></output></section>
+<small>Зөвхөн энэ төхөөрөмжид зориулж баталгаажуулсан хувилбар суулгана. Энгийн .bin файл хүлээн авахгүй.</small></main>
+<script>
+const q=s=>document.querySelector(s),input=q('input'),button=q('button'),msg=q('output');
+async function refresh(){
+ try{
+ const r=await fetch('/api/ota',{cache:'no-store'});
+ if(!r.ok)throw Error();
+ const d=await r.json(),v=d.current_version||0,t=d.target||0;
+ q('#version').textContent=v?'Суулгасан хувилбар · v'+v:'ESP32-оос мэдээлэл хүлээж байна';
+ q('#status').textContent=t>v&&d.state==='rollback'?'Өмнөх хувилбар руу буцсан. Илүү өндөр дугаартай засвар илгээнэ үү.':
+ t>v&&['invalid','failed'].includes(d.state)?'Шинэчлэлт амжилтгүй. Дахин шалгана.':
+ t>v?'v'+t+' · Суулгахыг хүлээж байна':v?'Хүлээгдэж буй шинэчлэлт алга':'Гар горимд сэнс зогссон эсэхийг шалгана уу.';
+ q('#time').textContent=d.checked?'ESP32 сүүлд шалгасан · '+new Date(d.checked).toLocaleString('mn-MN'):'';
+ }catch{q('#version').textContent='Сервертэй холбогдсонгүй';q('#status').textContent='';q('#time').textContent=''}
+}
+input.onchange=()=>{button.disabled=!input.files.length;msg.textContent=''};
+q('form').onsubmit=async e=>{
+ e.preventDefault();const file=input.files[0];button.disabled=true;
+ try{
+ if(!file||file.size>1800000||!file.name.endsWith('.ota'))throw Error('Зөв .ota файл сонгоно уу.');
+ const body=await file.text(),v=JSON.parse(body).version;
+ if(!Number.isInteger(v))throw Error('Хувилбар буруу.');
+ if(!confirm('ESP32 дээр v'+v+' хувилбар суулгах уу?'))return;
+ msg.textContent='Илгээж байна…';
+ const r=await fetch('/api/ota',{method:'POST',headers:{'Content-Type':'application/json'},body});
+ msg.textContent=r.ok?'v'+v+' серверт бүртгэгдлээ. Суулгасан хувилбарыг дээрээс шалгана уу.':r.status===409?'Энэ эсвэл илүү шинэ хувилбар бүртгэгдсэн байна.':r.status===400?'Файл эсвэл гарын үсэг буруу.':'Серверийн алдаа.';
+ await refresh();
+ }catch{msg.textContent='Файл эсвэл холболтоо шалгаарай.'}finally{button.disabled=false}
+};
+refresh();setInterval(refresh,15000);
+</script></html>
