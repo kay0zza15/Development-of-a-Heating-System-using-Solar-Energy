@@ -196,7 +196,7 @@ export default {
           const step = history === '1' ? '1 minute' : '10 minutes';
           return reply(await sql`
             WITH bounds AS (
-              SELECT (COALESCE(${day}::date, (now() AT TIME ZONE 'Asia/Ulaanbaatar')::date) )
+              SELECT (COALESCE(${day}::date, (now() AT TIME ZONE 'Asia/Ulaanbaatar')::date)::timestamp)
                        AT TIME ZONE 'Asia/Ulaanbaatar' AS start_at,
                      ${step}::interval AS step
             ), averages AS (
