@@ -5,7 +5,7 @@ const canvas = byId('chart');
 let latest;
 let serverReachable = false;
 const MINUTE_MS = 60_000;
-const HISTORY_WINDOW_MS = 600 * MINUTE_MS;
+const HISTORY_WINDOW_MS = 1440 * MINUTE_MS;
 let history = [];
 let sending = false;
 let pending;
