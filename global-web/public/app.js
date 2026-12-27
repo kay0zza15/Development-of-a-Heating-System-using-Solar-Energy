@@ -167,7 +167,7 @@ function drawChart() {
   canvas.height = height * scale;
   const ctx = canvas.getContext('2d');
   ctx.scale(scale, scale);
-  const values = history.flatMap(row => [row.input_temp, row.output_temp, row.room_temp]).filter(Number.isFinite);
+  const values = history.flatMap(row => [row.input_temp, row.output_temp, row.room_temp, row.outdoor_temp]).filter(Number.isFinite);
   if (!history.length) return;
 
   const low = values.length ? Math.floor(Math.min(...values) - 1) : 0;
@@ -177,8 +177,9 @@ function drawChart() {
   const top = 12;
   const bottom = height - 28;
   const start = Date.parse(history[0].recorded_at);
-  const end = start + HISTORY_WINDOW_MS;
-  const x = time => left + Math.max(0, Math.min(1, (time - start) / HISTORY_WINDOW_MS)) * (right - left);
+  const end = graphEnd || start + HISTORY_WINDOW_MS;
+  const span = end - start;
+  const x = time => left + Math.max(0, Math.min(1, (time - start) / span)) * (right - left);
   const y = value => bottom - (value - low) * (bottom - top) / (high - low);
   ctx.font = '12px system-ui';
   ctx.strokeStyle = '#2b3b50';
@@ -192,14 +193,14 @@ function drawChart() {
     ctx.lineTo(right, lineY);
     ctx.stroke();
   }
-  const timeLabel = time => new Date(time).toLocaleTimeString('mn-MN', {
+  const timeLabel = time => span > 86400000 ? new Date(time).toLocaleDateString('mn-MN', {timeZone:'Asia/Ulaanbaatar',month:'2-digit',day:'2-digit'}) : new Date(time).toLocaleTimeString('mn-MN', {
     timeZone: 'Asia/Ulaanbaatar', hourCycle: 'h23', hour: '2-digit', minute: '2-digit'
   });
   ctx.fillText(timeLabel(start), left, height - 6);
   ctx.textAlign = 'center';
   const divisions = width < 600 ? 5 : 10;
   for (let i = 1; i < divisions; i++) {
-    const time = start + HISTORY_WINDOW_MS * i / divisions;
+    const time = start + span * i / divisions;
     ctx.beginPath();
     ctx.moveTo(x(time), top);
     ctx.lineTo(x(time), bottom);
@@ -209,7 +210,7 @@ function drawChart() {
   ctx.textAlign = 'right';
   ctx.fillText(timeLabel(end), right, height - 6);
   ctx.lineWidth = 2;
-  for (const [key, color] of [['input_temp', '#43d9e8'], ['output_temp', '#ffb547'], ['room_temp', '#e88cc8']]) {
+  for (const [key, color] of [['input_temp', '#43d9e8'], ['output_temp', '#ffb547'], ['room_temp', '#e88cc8'], ['outdoor_temp', '#87df91']]) {
     ctx.strokeStyle = color;
     ctx.fillStyle = color;
     let lastTime = 0;
@@ -222,7 +223,7 @@ function drawChart() {
         continue;
       }
       ctx.beginPath();
-      if (lastTime && time - lastTime <= MINUTE_MS) {
+      if (lastTime && time - lastTime <= (span > 86400000 ? 20 * MINUTE_MS : MINUTE_MS)) {
         ctx.moveTo(x(lastTime), y(lastValue));
         ctx.lineTo(x(time), y(value));
         ctx.stroke();
@@ -239,6 +240,9 @@ function drawChart() {
 const historyDialog = byId('history-dialog');
 let tableRequest = 0;
 let graphRequest = 0;
+let graphEnd = 0;
+const chartDays = byId('chart-days');
+chartDays.addEventListener('change', () => { history = []; drawChart(); refreshHistory(); });
 const dayPicker = byId('history-day');
 const dayQuery = () => dayPicker.value ? '&date=' + encodeURIComponent(dayPicker.value) : '';
 
@@ -351,7 +355,23 @@ byId('open-history').addEventListener('click', () => {
 async function refreshHistory() {
   const request = ++graphRequest;
   try {
-    const rows = await api('?history=1' + dayQuery());
+    const count = Number(chartDays.value) || 1;
+    let rows;
+    if (count === 1) {
+      rows = await api('?history=1' + dayQuery());
+    } else {
+      const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0,10);
+      const anchor = Date.parse((dayPicker.value || today) + 'T00:00:00Z');
+      const dates = Array.from({length:count}, (_,i) =>
+        new Date(anchor - (count-1-i)*86400000).toISOString().slice(0,10));
+      const batches = [];
+      for (let i=0; i<dates.length; i+=4) {
+        batches.push(...await Promise.all(dates.slice(i,i+4).map(date =>
+          api('?history=10min&date=' + date))));
+      }
+      rows = batches.flat();
+    }
+    graphEnd = count > 1 && rows.length ? Date.parse(rows[rows.length-1].recorded_at) + 600000 : 0;
     if (request !== graphRequest) return;
     history = rows;
     drawChart();
