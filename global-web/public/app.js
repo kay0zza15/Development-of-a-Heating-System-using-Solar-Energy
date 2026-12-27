@@ -176,7 +176,7 @@ function drawChart() {
   const left = 58;
   const top = 12;
   const bottom = height - 28;
-  const start = Date.parse(history[0].recorded_at);
+  const start = graphStart || Date.parse(history[0].recorded_at);
   const end = graphEnd || start + HISTORY_WINDOW_MS;
   const span = end - start;
   const x = time => left + Math.max(0, Math.min(1, (time - start) / span)) * (right - left);
@@ -241,6 +241,7 @@ const historyDialog = byId('history-dialog');
 let tableRequest = 0;
 let graphRequest = 0;
 let graphEnd = 0;
+let graphStart = 0;
 const chartDays = byId('chart-days');
 chartDays.addEventListener('change', () => { history = []; drawChart(); refreshHistory(); });
 const dayPicker = byId('history-day');
@@ -356,31 +357,33 @@ async function refreshHistory() {
   const request = ++graphRequest;
   try {
     const count = Number(chartDays.value) || 1;
-    let rows;
-    if (count === 1) {
-      rows = await api('?history=1' + dayQuery());
-    } else {
-      const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0,10);
-      const anchor = Date.parse((dayPicker.value || today) + 'T00:00:00Z');
-      const dates = Array.from({length:count}, (_,i) =>
-        new Date(anchor - (count-1-i)*86400000).toISOString().slice(0,10));
-      const batches = [];
-      for (let i=0; i<dates.length; i+=4) {
-        batches.push(...await Promise.all(dates.slice(i,i+4).map(date =>
-          api('?history=10min&date=' + date))));
-      }
-      rows = batches.flat();
+    const today = new Date(Date.now() + 8*3600000).toISOString().slice(0,10);
+    const end = dayPicker.value && dayPicker.value !== today
+      ? Date.parse(dayPicker.value+'T00:00:00+08:00') + 86400000
+      : Math.floor(Date.now()/60000)*60000;
+    const start = end - count*86400000;
+    const localDay = t => new Date(t+8*3600000).toISOString().slice(0,10);
+    const dates = [];
+    for (let t=start; t<end; t+=86400000) dates.push(localDay(t));
+    if (!dates.includes(localDay(end-1))) dates.push(localDay(end-1));
+    const batches = [];
+    for (let i=0; i<dates.length; i+=4) {
+      batches.push(...await Promise.all(dates.slice(i,i+4).map(date =>
+        api('?history='+(count===1?'1':'10min')+'&date='+date))));
     }
-    graphEnd = count > 1 && rows.length ? Date.parse(rows[rows.length-1].recorded_at) + 600000 : 0;
     if (request !== graphRequest) return;
-    history = rows;
+    graphStart = start;
+    graphEnd = end;
+    history = batches.flat().filter(row => {
+      const t=Date.parse(row.recorded_at);
+      return t>=start && t<=end;
+    });
     drawChart();
     byId('chart-status').textContent = history.some(row =>
-      Number.isFinite(row.input_temp) || Number.isFinite(row.output_temp) || Number.isFinite(row.room_temp))
+      [row.input_temp,row.output_temp,row.room_temp,row.outdoor_temp].some(Number.isFinite))
       ? '' : 'Графикт харуулах хэмжилт хүлээж байна.';
   } catch {
-    if (request !== graphRequest) return;
-    byId('chart-status').textContent = 'Графикийг шинэчилж чадсангүй.';
+    if (request === graphRequest) byId('chart-status').textContent = 'Графикийг шинэчилж чадсангүй.';
   }
 }
 
