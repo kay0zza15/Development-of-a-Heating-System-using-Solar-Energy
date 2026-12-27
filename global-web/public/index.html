@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0c1320">
   <title>Нарны эрчим хүч ашигласан халаагуурын систем</title>
   <link rel="stylesheet" href="/style.css?v=20261214-failsafe">
-  <script src="/app.js?v=20261221-247" defer></script>
+  <script src="/app.js?v=20261221-rolling" defer></script>
   <script src="/solar.js?v=20261214-stepped" defer></script>
 </head>
 <body>
@@ -75,7 +75,7 @@
     <section class="section experiment-section" id="experiment" aria-label="Температурын график">
       <div class="section-heading"><div><p class="eyebrow">02 / ТУРШИЛТЫН ТҮҮХ</p><h2 class="section-head">Температурын график</h2></div></div>
       <div class="card chart-card">
-        <div class="toolbar"><div class="toolbar-title"><strong>Температурын өөрчлөлт</strong><p class="card-note">00:00–24:00 · 1 минутын дундаж</p></div><div class="field"><label for="chart-days">Хугацаа</label><select id="chart-days"><option value="1">1 өдөр</option><option value="3">3 өдөр</option><option value="7">7 өдөр</option><option value="30">30 өдөр</option></select></div><div class="field"><label for="history-day">Огноо</label><select id="history-day"><option value="">Өнөөдөр</option></select></div></div>
+        <div class="toolbar"><div class="toolbar-title"><strong>Температурын өөрчлөлт</strong><p class="card-note">Сүүлийн сонгосон хугацаа · Тасралтгүй график</p></div><div class="field"><label for="chart-days">Хугацаа</label><select id="chart-days"><option value="1">1 өдөр</option><option value="3">3 өдөр</option><option value="7">7 өдөр</option><option value="30">30 өдөр</option></select></div><div class="field"><label for="history-day">Огноо</label><select id="history-day"><option value="">Өнөөдөр</option></select></div></div>
         <p class="chart-legend"><span><i></i>Оролт</span><span><i></i>Гаралт</span><span class="room-legend"><i></i>Өрөө</span><span><i style="background:#87df91"></i>Гадаа</span></p>
         <canvas id="chart" aria-label="Оролт, гаралт, өрөөний температурын график" role="img"></canvas>
         <p id="chart-status" class="subtitle chart-message" role="status"></p>
